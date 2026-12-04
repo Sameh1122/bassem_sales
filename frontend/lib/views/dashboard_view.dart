@@ -646,6 +646,9 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
     final branches = List<Map<String, dynamic>>.from(
       (_stats?['branchLeaderboard'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)),
     );
+    final agents = List<Map<String, dynamic>>.from(
+      (_stats?['agentLeaderboard'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)),
+    );
 
     final Color achColor = avgAch >= 85 ? t.success : (avgAch >= 65 ? t.caution : t.danger);
     final double width = MediaQuery.of(context).size.width;
@@ -817,6 +820,212 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
       ],
     );
   }
+
+Widget _buildSupervisorWorkspace(AppTokens t, bool isMobile) {
+    return _buildExecutiveWorkspace(t, isMobile);
+  }
+
+  Widget _buildDailyShiftBanner(AppTokens t, bool isMobile) {
+    final bool isActive = _activeShift != null && (_activeShift!['status']?.toString() ?? 'active') == 'active';
+    final startedAt = _activeShift?['startedAt']?.toString() ?? _activeShift?['started_at']?.toString();
+    return DashboardCard(
+      topAccentColor: isActive ? t.success : t.warning,
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(isActive ? Icons.play_circle_filled_rounded : Icons.pause_circle_outline_rounded,
+                  color: isActive ? t.success : t.warning, size: 22),
+              SizedBox(width: t.spaceSm),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isActive
+                        ? AppStrings.tr(context, 'field_shift_active')
+                        : AppStrings.tr(context, 'field_shift_inactive'),
+                    style: t.sectionTitle,
+                  ),
+                  if (startedAt != null && startedAt.isNotEmpty)
+                    Text('Started: $startedAt', style: t.caption),
+                ],
+              ),
+            ],
+          ),
+          ElevatedButton.icon(
+            onPressed: _isShiftSubmitting
+                ? null
+                : () async {
+                    setState(() => _isShiftSubmitting = true);
+                    try {
+                      await ApiService.submitShiftAction(
+                        action: isActive ? 'end' : 'start',
+                        lat: _liveLat,
+                        lng: _liveLng,
+                      );
+                      await _loadDashboard(isRefresh: true);
+                    } catch (e) {
+                      if (mounted) {
+                        AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                      }
+                    } finally {
+                      if (mounted) setState(() => _isShiftSubmitting = false);
+                    }
+                  },
+            icon: Icon(isActive ? Icons.stop_circle_outlined : Icons.play_arrow_rounded, size: 18),
+            label: Text(isActive ? AppStrings.tr(context, 'field_end_shift') : AppStrings.tr(context, 'field_start_shift')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAiInsightsCard(AppTokens t) {
+    final summary = Map<String, dynamic>.from(_insights?['summary'] ?? {});
+    final reloc = (summary['relocationCandidatesCount'] as num?)?.toInt() ?? 0;
+    final drops = (summary['revenueDropsCount'] as num?)?.toInt() ?? 0;
+    final purity = (summary['purityAlertsCount'] as num?)?.toInt() ?? 0;
+    return DashboardCard(
+      title: 'AI Commercial & Asset Insights',
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        children: [
+          _buildWave2MetricTile(t, label: 'Relocation Candidates', value: '$reloc', accent: t.warning, isMobile: false),
+          _buildWave2MetricTile(t, label: 'Revenue Drops', value: '$drops', accent: t.danger, isMobile: false),
+          _buildWave2MetricTile(t, label: 'Purity / OOS Alerts', value: '$purity', accent: t.accentPrimary, isMobile: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDataCompletenessCard(AppTokens t) {
+    final kpis = Map<String, dynamic>.from(_stats?['kpis'] ?? {});
+    final total = (kpis['totalAssets'] as num?)?.toInt() ?? 0;
+    final visited = (kpis['visitedCount'] as num?)?.toInt() ?? 0;
+    final pct = total > 0 ? ((visited / total) * 100).toStringAsFixed(1) : '0.0';
+    return DashboardCard(
+      title: 'Fleet Data Completeness',
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        children: [
+          _buildWave2MetricTile(t, label: 'Total Fleet', value: '$total', accent: t.accentPrimary, isMobile: false),
+          _buildWave2MetricTile(t, label: 'Audited Outlets', value: '$visited', accent: t.success, isMobile: false),
+          _buildWave2MetricTile(t, label: 'Coverage', value: '$pct%', accent: t.achievement, isMobile: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDistrictRollupsCard(AppTokens t) {
+    final branches = List<Map<String, dynamic>>.from(
+      (_stats?['branchLeaderboard'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)),
+    );
+    return DashboardCard(
+      title: 'Branch & District Rollups',
+      child: branches.isEmpty
+          ? Text('No branch rollups available.', style: t.caption)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: branches.take(5).map((b) {
+                final name = (b['branch'] ?? 'Unassigned').toString();
+                final cnt = (b['totalAssets'] ?? b['count'] ?? 0).toString();
+                final ach = ((b['avgAchievement'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(1);
+                return Padding(
+                  padding: EdgeInsets.only(bottom: t.spaceXs),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(name, style: t.bodyDefault),
+                      Text('$cnt assets • $ach%', style: t.caption),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  Widget _buildProductivity360Card(AppTokens t, bool isMobile) {
+    final summary = Map<String, dynamic>.from(_productivity360?['summary'] ?? {});
+    final strike = ((summary['avgStrikeRatePct'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(1);
+    final drop = ((summary['avgDropSize'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(0);
+    final lppc = ((summary['avgLppc'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(1);
+    final adhere = ((summary['avgRouteAdherencePct'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(1);
+    return DashboardCard(
+      title: 'Sales Productivity 360°',
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        children: [
+          _buildWave2MetricTile(t, label: 'Strike Rate', value: '$strike%', accent: t.success, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Avg Drop Size', value: '$drop EGP', accent: t.accentPrimary, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'LPPC', value: lppc, accent: t.achievement, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Route Adherence', value: '$adhere%', accent: t.warning, isMobile: isMobile),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCoachingAndCommissionCard(AppTokens t, bool isMobile) {
+    final summary = Map<String, dynamic>.from(_commissionsData?['summary'] ?? {});
+    final payout = ((summary['totalPayout'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(0);
+    final gatePass = (summary['gatePassCount'] as num?)?.toInt() ?? 0;
+    final repCount = (summary['repCount'] as num?)?.toInt() ?? 0;
+    return DashboardCard(
+      title: 'Coaching & Commission Ledger',
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        children: [
+          _buildWave2MetricTile(t, label: 'Total Payout', value: '$payout EGP', accent: t.success, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Gate Passed', value: '$gatePass / $repCount', accent: t.accentPrimary, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Coaching Logs', value: '${_coachingNotes.length}', accent: t.achievement, isMobile: isMobile),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMedallionLakehouseCard(AppTokens t, bool isMobile) {
+    final counts = Map<String, dynamic>.from(_datalakeSummary?['counts'] ?? _datalakeSummary ?? {});
+    final bronze = (counts['bronzeEvents'] ?? counts['bronze'] ?? 0).toString();
+    final silver = (counts['silverRecords'] ?? counts['silver'] ?? 0).toString();
+    final gold = (counts['goldMarts'] ?? counts['gold'] ?? 0).toString();
+    return DashboardCard(
+      title: 'Medallion Data Lakehouse',
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        children: [
+          _buildWave2MetricTile(t, label: 'Bronze Events', value: bronze, accent: t.warning, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Silver Normalized', value: silver, accent: t.accentPrimary, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Gold KPI Marts', value: gold, accent: t.success, isMobile: isMobile),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeatmapAndExplorerCard(AppTokens t, bool isMobile) {
+    final points = (_heatmapData?['points'] as List?)?.length ?? 0;
+    return DashboardCard(
+      title: 'Territory Heatmap & Mart Explorer',
+      child: Wrap(
+        spacing: t.spaceMd,
+        runSpacing: t.spaceSm,
+        children: [
+          _buildWave2MetricTile(t, label: 'Heatmap Clusters', value: '$points', accent: t.accentPrimary, isMobile: isMobile),
+          _buildWave2MetricTile(t, label: 'Active Metric', value: _heatmapMetric.toUpperCase(), accent: t.achievement, isMobile: isMobile),
+        ],
+      ),
+    );
+  }
+
 
   Widget _buildPendingReviewsCard(AppTokens t) {
     final queue = _pendingResponses.take(6).toList();
@@ -1115,7 +1324,7 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          backgroundColor: t.surface,
+          backgroundColor: t.surfaceElevated,
           title: Text(AppStrings.tr(context, 'field_eod_settlement'), style: t.sectionTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1137,19 +1346,19 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
                 try {
                   final res = await ApiService.submitEodSettlement(
                     physicalStock: const [],
-                    physicalCash: double.tryParse(cashCtrl.text.trim()) ?? 0,
-                    physicalCheques: double.tryParse(chequesCtrl.text.trim()) ?? 0,
-                    bankDepositSlips: double.tryParse(depositCtrl.text.trim()) ?? 0,
+                    cashHandedOver: double.tryParse(cashCtrl.text.trim()) ?? 0,
+                    chequesHandedOver: double.tryParse(chequesCtrl.text.trim()) ?? 0,
+                    bankDepositSlipsAmount: double.tryParse(depositCtrl.text.trim()) ?? 0,
                     notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
                   );
                   if (ctx.mounted) Navigator.of(ctx).pop();
                   if (mounted) {
                     final v = res['settlement']?['cashVariance'] ?? 0;
-                    AppToast.show(context, 'EOD submitted (cash variance: $v EGP)', type: AppToastType.success);
+                    AppToast.show(context, message: 'EOD submitted (cash variance: $v EGP)', type: AppToastType.success);
                   }
                 } catch (e) {
                   setDlg(() => saving = false);
-                  if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                  if (mounted) AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
                 }
               },
               child: Text(saving ? 'Submitting...' : 'Submit EOD'),
@@ -1166,10 +1375,10 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
       if (mounted) {
         final good = res['unload']?['totalGoodReturnedPieces'] ?? 0;
         final bad = res['unload']?['totalBadReturnedPieces'] ?? 0;
-        AppToast.show(context, 'Unloaded to depot: $good good pcs, $bad bad pcs', type: AppToastType.success);
+        AppToast.show(context, message: 'Unloaded to depot: $good good pcs, $bad bad pcs', type: AppToastType.success);
       }
     } catch (e) {
-      if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+      if (mounted) AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
     }
   }
 
@@ -1186,7 +1395,7 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          backgroundColor: t.surface,
+          backgroundColor: t.surfaceElevated,
           title: Text(AppStrings.tr(context, 'field_new_outlet'), style: t.sectionTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1234,10 +1443,10 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
                     requestChiller: reqChiller,
                   );
                   if (ctx.mounted) Navigator.of(ctx).pop();
-                  if (mounted) AppToast.show(context, 'New outlet submitted for supervisor approval', type: AppToastType.success);
+                  if (mounted) AppToast.show(context, message: 'New outlet submitted for supervisor approval', type: AppToastType.success);
                 } catch (e) {
                   setDlg(() => saving = false);
-                  if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                  if (mounted) AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
                 }
               },
               child: Text(saving ? 'Submitting...' : 'Submit Outlet'),
@@ -3697,7 +3906,7 @@ class DashboardViewScreenState extends State<DashboardViewScreen> {
                         currentOwnerRole: estimatedTotal > 5000 ? 'regional_manager' : 'regional_manager',
                         slaRemainingMinutes: 24 * 60,
                         nextActionText: estimatedTotal > 5000
-                            ? 'Requires Regional Manager + System Owner approval (> $5,000), then PO & Warehouse receipt.'
+                            ? 'Requires Regional Manager + System Owner approval (> \$5,000), then PO & Warehouse receipt.'
                             : 'Requires Regional Manager approval, then PO & Warehouse receipt.',
                       ),
                     ],

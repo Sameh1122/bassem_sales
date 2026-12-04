@@ -7,6 +7,7 @@ import '../theme/app_tokens.dart';
 /// Shared elevated card container built 100% on [AppTokens].
 class DashboardCard extends StatelessWidget {
   final Widget child;
+  final String? title;
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final Color? topAccentColor;
@@ -14,6 +15,7 @@ class DashboardCard extends StatelessWidget {
   const DashboardCard({
     super.key,
     required this.child,
+    this.title,
     this.padding,
     this.onTap,
     this.topAccentColor,
@@ -26,9 +28,21 @@ class DashboardCard extends StatelessWidget {
     final bool isMobile = MediaQuery.of(context).size.width < 768;
     final effectivePadding = padding ?? EdgeInsets.all(isMobile ? t.spaceLg : 20);
 
+    final Widget innerChild = title != null && title!.isNotEmpty
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title!, style: t.sectionTitle),
+              SizedBox(height: t.spaceMd),
+              child,
+            ],
+          )
+        : child;
+
     Widget content = Padding(
       padding: effectivePadding,
-      child: child,
+      child: innerChild,
     );
 
     if (topAccentColor != null) {

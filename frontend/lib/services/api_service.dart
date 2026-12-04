@@ -27,6 +27,7 @@ class ApiService {
   static bool get isAgent => _currentUser != null && _currentUser!['role'] == 'agent';
   static bool get isTechnician => _currentUser != null && _currentUser!['role'] == 'technician';
   static Map<String, dynamic>? get currentUser => _currentUser;
+  static String? get currentRole => _currentUser?['role']?.toString();
   static String? get token => _token;
 
   static Map<String, String> get _headers => {

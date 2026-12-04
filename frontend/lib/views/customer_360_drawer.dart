@@ -932,11 +932,11 @@ class _Customer360ContentState extends State<_Customer360Content> {
                   if (ctx.mounted) Navigator.of(ctx).pop();
                   if (mounted) {
                     final cn = res['creditNote']?['creditNoteNumber']?.toString() ?? 'Recorded';
-                    AppToast.show(context, 'RTV Credit Note $cn created', type: AppToastType.success);
+                    AppToast.show(context, message: 'RTV Credit Note $cn created', type: AppToastType.success);
                   }
                 } catch (e) {
                   setDlg(() => saving = false);
-                  if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                  if (mounted) AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
                 }
               },
               child: Text(saving ? 'Saving...' : 'Submit RTV'),
@@ -994,10 +994,10 @@ class _Customer360ContentState extends State<_Customer360Content> {
                     qrCodeScanned: code,
                   );
                   if (ctx.mounted) Navigator.of(ctx).pop();
-                  if (mounted) AppToast.show(context, 'No-Order visit logged ($reason)', type: AppToastType.success);
+                  if (mounted) AppToast.show(context, message: 'No-Order visit logged ($reason)', type: AppToastType.success);
                 } catch (e) {
                   setDlg(() => saving = false);
-                  if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                  if (mounted) AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
                 }
               },
               child: Text(saving ? 'Saving...' : 'Log No-Order'),
