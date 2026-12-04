@@ -1,37 +1,45 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="/">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Bassem Sales Platform — Enterprise Chiller & FMCG Field Intelligence">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="frontend">
+  <meta name="apple-mobile-web-app-title" content="Bassem Sales">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>frontend</title>
+  <title>Bassem Sales Platform</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="demo_tour.css">
+  <link rel="stylesheet" href="admin_iam.css">
 </head>
+<body>
+  <script>
+    (function() {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('login') === '1' || params.get('logout') === '1') {
+          window.localStorage.removeItem('auth_token');
+          window.localStorage.removeItem('flutter.auth_token');
+          window.localStorage.removeItem('bsp_iam_token');
+          params.delete('login');
+          params.delete('logout');
+          var q = params.toString();
+          window.history.replaceState({}, '', window.location.pathname + (q ? '?' + q : ''));
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <script src="demo_tour.js"></script>
+  <script src="admin_iam.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function(registrations) {
