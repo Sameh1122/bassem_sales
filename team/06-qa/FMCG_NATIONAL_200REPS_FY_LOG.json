@@ -1,0 +1,527 @@
+{
+  "meta": {
+    "title": "National Enterprise 1-Year FMCG Simulation (1 Exec / 10 ASMs / 200 Agents / 1,000 Outlets)",
+    "simulatedPeriod": "FY2026 (12 Months — All High & Low Seasonal Pressure Events)",
+    "finishedAt": "2026-12-04T07:31:04.144Z"
+  },
+  "scenarios": {
+    "passed": 12,
+    "failed": 0,
+    "details": [
+      {
+        "status": "PASS",
+        "name": "May: National +12% Inflation Price List Cutover",
+        "evidence": "status=200"
+      },
+      {
+        "status": "PASS",
+        "name": "National Org: 10 Area Managers & 200 Field Agents active",
+        "evidence": "asms=10, reps=200, outlets=1003"
+      },
+      {
+        "status": "PASS",
+        "name": "ASM RBAC Isolation: Cairo East ASM sees strictly 20 reps (not 200)",
+        "evidence": "ceReps=20"
+      },
+      {
+        "status": "PASS",
+        "name": "Peak Ramadan Van Oversell hard-blocked (409 INSUFFICIENT_VAN_STOCK)",
+        "evidence": "blocks=3"
+      },
+      {
+        "status": "PASS",
+        "name": "Pre-Ramadan Delinquent Credit Hold hard-blocked (409 CREDIT_HOLD_BLOCKED)",
+        "evidence": "blocks=3"
+      },
+      {
+        "status": "PASS",
+        "name": "Buy-6-Get-1 FOC Promo fired across all 12 months & Promo ROI tracked",
+        "evidence": "focLines=270, roiCount=1"
+      },
+      {
+        "status": "PASS",
+        "name": "Summer Heatwave IoT 13.8°C auto-created Critical 24h SLA tickets",
+        "evidence": "alerts=6, tickets=6"
+      },
+      {
+        "status": "PASS",
+        "name": "Rural Delta Offline Outage synced valid ops & isolated 999-case conflicts",
+        "evidence": "batches=4, conflicts=4"
+      },
+      {
+        "status": "PASS",
+        "name": "Ghost-selling detection caught unshifted reps in Month 12",
+        "evidence": "unshiftedReps=10"
+      },
+      {
+        "status": "PASS",
+        "name": "Return-to-Depot Unload kept Year-End Van Stock at 0 across all 200 vans",
+        "evidence": "unloads=360"
+      },
+      {
+        "status": "PASS",
+        "name": "Bronze Ledger Compaction kept active lake_bronze <= 1,000 events",
+        "evidence": "active=1000, archived=726"
+      },
+      {
+        "status": "PASS",
+        "name": "National Gross-to-Net Waterfall positive & reconciled (> 500k EGP NSV)",
+        "evidence": "nsv=1225783.35, marginPct=9.18"
+      }
+    ]
+  },
+  "stats": {
+    "org": {
+      "executives": 1,
+      "areaManagers": 10,
+      "fieldAgents": 200,
+      "outlets": 1000
+    },
+    "ordersBooked": 360,
+    "focLinesFired": 270,
+    "invoicesIssued": 360,
+    "rtvCreditNotes": 0,
+    "cashCollectionsEgp": 0,
+    "pdcCleared": 4,
+    "pdcBounced": 4,
+    "creditHoldBlocks": 3,
+    "vanOversellBlocks": 3,
+    "iotAlerts": 6,
+    "iotAutoSlaTickets": 6,
+    "offlineBatches": 4,
+    "offlineConflictsIsolated": 4,
+    "chillerRetrievals": 3,
+    "newOutletsOnboarded": 3,
+    "coachingClosed": 5,
+    "eodSubmitted": 120,
+    "eodDiscrepancies": 120,
+    "vanUnloads": 360,
+    "noOrdersLogged": 360,
+    "inflationRepriceDone": 1
+  },
+  "monthlyLedger": [
+    {
+      "month": 1,
+      "period": "2026-01",
+      "label": "Jan — Post-Holiday Low Season",
+      "pressure": "LOW",
+      "orders": 30,
+      "nsv": 80369.4,
+      "focLines": 0,
+      "rtvCount": 0,
+      "monthSimMs": 4177
+    },
+    {
+      "month": 2,
+      "period": "2026-02",
+      "label": "Feb — Pre-Ramadan Trade Loading",
+      "pressure": "HIGH",
+      "orders": 30,
+      "nsv": 119589.6,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 4449
+    },
+    {
+      "month": 3,
+      "period": "2026-03",
+      "label": "Mar — Peak Ramadan Rush",
+      "pressure": "PEAK",
+      "orders": 30,
+      "nsv": 143057.4,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 4972
+    },
+    {
+      "month": 4,
+      "period": "2026-04",
+      "label": "Apr — Eid & Post-Eid Slump",
+      "pressure": "LOW",
+      "orders": 30,
+      "nsv": 88406.4,
+      "focLines": 0,
+      "rtvCount": 0,
+      "monthSimMs": 5477
+    },
+    {
+      "month": 5,
+      "period": "2026-05",
+      "label": "May — +12% Inflation Repricing",
+      "pressure": "MEDIUM",
+      "orders": 30,
+      "nsv": 96121.8,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 6355
+    },
+    {
+      "month": 6,
+      "period": "2026-06",
+      "label": "Jun — Early Summer Heatwave",
+      "pressure": "HIGH",
+      "orders": 30,
+      "nsv": 119589.6,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 6519
+    },
+    {
+      "month": 7,
+      "period": "2026-07",
+      "label": "Jul — Peak Summer + Rural Outage",
+      "pressure": "PEAK",
+      "orders": 30,
+      "nsv": 135342,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 7826
+    },
+    {
+      "month": 8,
+      "period": "2026-08",
+      "label": "Aug — North Coast & Red Sea Surge",
+      "pressure": "PEAK",
+      "orders": 30,
+      "nsv": 151737.3,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 7596
+    },
+    {
+      "month": 9,
+      "period": "2026-09",
+      "label": "Sep — Back-to-School & Q3 Audit",
+      "pressure": "MEDIUM",
+      "orders": 30,
+      "nsv": 103837.2,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 8438
+    },
+    {
+      "month": 10,
+      "period": "2026-10",
+      "label": "Oct — Autumn Coaching & Churn Save",
+      "pressure": "MEDIUM",
+      "orders": 30,
+      "nsv": 96121.8,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 9647
+    },
+    {
+      "month": 11,
+      "period": "2026-11",
+      "label": "Nov — Winter Slowdown & Credit Sweep",
+      "pressure": "LOW",
+      "orders": 30,
+      "nsv": 80369.4,
+      "focLines": 0,
+      "rtvCount": 0,
+      "monthSimMs": 10777
+    },
+    {
+      "month": 12,
+      "period": "2026-12",
+      "label": "Dec — Year-End Push & Board Close",
+      "pressure": "HIGH",
+      "orders": 30,
+      "nsv": 119589.6,
+      "focLines": 30,
+      "rtvCount": 0,
+      "monthSimMs": 9324
+    }
+  ],
+  "performanceAndScale": {
+    "totalLiveHttpCalls": 2011,
+    "latencyP50Ms": 44.7,
+    "latencyP95Ms": 73.3,
+    "latencyMaxMs": 128.9,
+    "serializedDbStoreKB": 3941,
+    "activeBronzeEvents": 1000,
+    "archivedBronzeEvents": 726,
+    "nodeHeapUsedMB": 110,
+    "nodeRssMB": 208,
+    "maxObservedLppcAcross200Reps": 4
+  },
+  "nationalExecutiveSummary": {
+    "grossToNet": {
+      "grossSales": 1337560.62,
+      "onInvoicePromoDiscount": 0,
+      "focValue": 71753.22,
+      "offInvoiceRebateAccrual": 40024.05,
+      "rtvCreditNotes": 0,
+      "netSalesValue": 1225783.35,
+      "totalCogs": 1113273.6,
+      "grossMargin": 112509.75,
+      "grossMarginPct": 9.18,
+      "waterfall": [
+        {
+          "step": "gross_sales",
+          "label": "Gross Sales",
+          "type": "base",
+          "amount": 1337560.62
+        },
+        {
+          "step": "on_invoice_promo_discount",
+          "label": "On-Invoice Promo Discount",
+          "type": "deduction",
+          "amount": 0
+        },
+        {
+          "step": "foc_value",
+          "label": "FOC / Free Goods Value",
+          "type": "deduction",
+          "amount": -71753.22
+        },
+        {
+          "step": "off_invoice_rebates",
+          "label": "Off-Invoice Rebate Accruals",
+          "type": "deduction",
+          "amount": -40024.05
+        },
+        {
+          "step": "rtv_credit_notes",
+          "label": "RTV / Credit Notes",
+          "type": "deduction",
+          "amount": 0
+        },
+        {
+          "step": "net_sales_value",
+          "label": "Net Sales Value (NSV)",
+          "type": "subtotal",
+          "amount": 1225783.35
+        },
+        {
+          "step": "total_cogs",
+          "label": "COGS",
+          "type": "deduction",
+          "amount": -1113273.6
+        },
+        {
+          "step": "gross_margin",
+          "label": "Gross Margin",
+          "type": "total",
+          "amount": 112509.75,
+          "marginPct": 9.18
+        }
+      ]
+    },
+    "distributionKpis": {
+      "universeOutlets": 1003,
+      "activeBuyingOutlets": 200,
+      "numericDistributionPct": 19.94,
+      "weightedDistributionPct": 19.94,
+      "mslCompliancePct": 50,
+      "mslSkuCount": 6
+    },
+    "promoRoi": [
+      {
+        "promotionId": "prm_1796369378424_f8d7",
+        "code": "PRM-F21E",
+        "name": "FY2026 National Ramadan & Summer Buy-6-Get-1 FOC",
+        "schemeType": "buy_x_get_y",
+        "branch": "ALL",
+        "status": "active",
+        "budget": 500000,
+        "discountPct": 0,
+        "minQty": 6,
+        "posmRequired": false,
+        "eligibleOrdersCount": 270,
+        "participatingOutlets": 180,
+        "targetOutlets": 10,
+        "uptakePct": 100,
+        "grossPromoRevenue": 1084986.3,
+        "actualSpend": 71753.22,
+        "estimatedDiscountCost": 71753.22,
+        "attributedNetRevenue": 1084986.3,
+        "netIncrementalRevenue": 1084986.3,
+        "attributedCogs": 913953.6,
+        "attributedGrossMargin": 171032.7,
+        "discountCost": 0,
+        "focCost": 71753.22,
+        "focValue": 71753.22,
+        "marginImpact": 99279.48,
+        "baselineRevenue": null,
+        "incrementalLiftPct": null,
+        "budgetUtilizationPct": 14.35,
+        "roiPct": 138.36
+      }
+    ],
+    "chillerCapexSummary": {
+      "method": "straight_line_60_months",
+      "usefulLifeMonths": 60,
+      "configuredCostCount": 1000,
+      "unconfiguredCostCount": 3,
+      "totalCapEx": 18000000,
+      "totalAccumulatedDepreciation": 69000,
+      "totalNetBookValue": 17931000,
+      "totalMonthlyDepreciation": 300000
+    },
+    "retrievalCandidatesCount": 10,
+    "enterpriseReadinessEngine": "vercel_blob_or_local_json"
+  },
+  "branchRollupSample": [
+    {
+      "branch": "CE",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "CW",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "GZ",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "AX",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "DE",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "DW",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "CN",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "UN",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "US",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    },
+    {
+      "branch": "RS",
+      "repCount": 20,
+      "plannedVisits": 20,
+      "actualVisits": 40,
+      "routeAdherencePct": 200,
+      "geofenceCompliancePct": 100,
+      "avgProductivityScore": 86.8
+    }
+  ],
+  "unshiftedGhostSellingReps": [
+    {
+      "agentId": 20,
+      "branch": "CE",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 40,
+      "branch": "CW",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 60,
+      "branch": "GZ",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 80,
+      "branch": "AX",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 100,
+      "branch": "DE",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 120,
+      "branch": "DW",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 140,
+      "branch": "CN",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 160,
+      "branch": "UN",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 180,
+      "branch": "US",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    },
+    {
+      "agentId": 200,
+      "branch": "RS",
+      "unshiftedOrdersCount": 1,
+      "unshiftedOrderNsv": 3986.32
+    }
+  ],
+  "decemberCommissionSummary": {
+    "repCount": 200,
+    "targetsConfiguredCount": 200,
+    "totalPayout": 344723.47,
+    "gatePassCount": 190,
+    "avgAttainmentPct": 44.6,
+    "geofenceGateThresholdPct": 85
+  }
+}

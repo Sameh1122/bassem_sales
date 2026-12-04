@@ -1,0 +1,509 @@
+{
+  "meta": {
+    "simulatedPeriod": "Full Quarter Q1 (3 Months / 12 Weeks / 72 Working Days)",
+    "months": [
+      "2026-10",
+      "2026-11",
+      "2026-12"
+    ],
+    "isolatedServer": true,
+    "cloudConfigured": false,
+    "startedAt": "2026-12-03T20:39:52.590Z",
+    "finishedAt": "2026-12-03T20:40:03.201Z"
+  },
+  "scenarios": {
+    "passed": 11,
+    "failed": 2,
+    "details": [
+      {
+        "status": "PASS",
+        "name": "Q1 Setup: 2 Trade Promotions launched (8% Discount + Buy-4-Get-1 FOC)",
+        "evidence": "disc=prm_1796330393862_9609, foc=prm_1796330393967_e4dd"
+      },
+      {
+        "status": "PASS",
+        "name": "Month 1: Hard Credit-Hold blocks 90+ delinquent outlet (409)",
+        "evidence": "code=CREDIT_HOLD_BLOCKED"
+      },
+      {
+        "status": "PASS",
+        "name": "Month 1: Street-level New Outlet Onboarded & Provisioned",
+        "evidence": "id=out_1796330396465_60e0"
+      },
+      {
+        "status": "FAIL",
+        "name": "Month 2: Heatwave IoT 13.2°C power-loss auto-creates Critical 24h SLA Ticket",
+        "evidence": "ticket=undefined"
+      },
+      {
+        "status": "PASS",
+        "name": "Month 2: 3-Day Offline Outage Batch commits valid ops & isolates 999-case oversell conflict",
+        "evidence": "created=2, conflicts=1"
+      },
+      {
+        "status": "PASS",
+        "name": "Month 2: Accompanied 7-Steps Coaching logged & closed",
+        "evidence": "id=cch_1796330399516_z455"
+      },
+      {
+        "status": "FAIL",
+        "name": "Month 3: Pure Van Oversell on healthy outlet blocked with 409 INSUFFICIENT_VAN_STOCK",
+        "evidence": "status=409, code=CREDIT_HOLD_BLOCKED"
+      },
+      {
+        "status": "PASS",
+        "name": "Month 3: 3-Strike Chiller Contract Breach triggers chiller_retrieval approval workflow",
+        "evidence": "aprId=apr_1796330402431_675a"
+      },
+      {
+        "status": "PASS",
+        "name": "Month 3: Predictive Churn AI identifies risk & assigns Retention Playbook",
+        "evidence": "riskOutlets=25"
+      },
+      {
+        "status": "PASS",
+        "name": "Q1 Board Close: Gross-to-Net Waterfall & Distribution KPIs computed",
+        "evidence": "nsv=126281.03, marginPct=18.51"
+      },
+      {
+        "status": "PASS",
+        "name": "Q1 Board Close: Executive BI 90-Day Forecast & Variance Waterfall ready",
+        "evidence": "exceptions=50"
+      },
+      {
+        "status": "PASS",
+        "name": "Q1 Board Close: AI Copilot answers Q1 Executive Q&A",
+        "evidence": "answerLen=138"
+      },
+      {
+        "status": "PASS",
+        "name": "Q1 Board Close: Self-Service Q1 Report Pack generated (zero fabricated numbers)",
+        "evidence": "rows=9"
+      }
+    ]
+  },
+  "monthlySnapshots": [
+    {
+      "month": "Month 1 (Baseline Ramp)",
+      "period": "2026-10",
+      "targets": {
+        "rep1": 40000,
+        "rep2": 35000
+      },
+      "ordersBookedInMonth": 8,
+      "monthNsv": 22905.72,
+      "monthRtvCredits": 0,
+      "eodStatus": "discrepancy_flagged",
+      "eodCashVariance": null
+    },
+    {
+      "month": "Month 2 (Promo Push, Heatwave IoT & PDC Stress)",
+      "period": "2026-11",
+      "targets": {
+        "rep1": 50000,
+        "rep2": 42000
+      },
+      "ordersBookedInMonth": 8,
+      "monthNsv": 22905.72,
+      "monthRtvCredits": 0,
+      "eodStatus": "discrepancy_flagged",
+      "eodCashVariance": null
+    },
+    {
+      "month": "Month 3 (Quarter-End Push, Churn Rescue & Retrieval)",
+      "period": "2026-12",
+      "targets": {
+        "rep1": 60000,
+        "rep2": 48000
+      },
+      "ordersBookedInMonth": 8,
+      "monthNsv": 22905.72,
+      "monthRtvCredits": 0,
+      "eodStatus": "discrepancy_flagged",
+      "eodCashVariance": null
+    }
+  ],
+  "quarterEndDirector": {
+    "grossToNet": {
+      "grossSales": 133517.98,
+      "onInvoicePromoDiscount": 6231.67,
+      "focValue": 0,
+      "rtvCreditNotes": 1005.28,
+      "netSalesValue": 126281.03,
+      "totalCogs": 102904.8,
+      "grossMargin": 23376.23,
+      "grossMarginPct": 18.51,
+      "waterfall": [
+        {
+          "step": "gross_sales",
+          "label": "Gross Sales",
+          "type": "base",
+          "amount": 133517.98
+        },
+        {
+          "step": "on_invoice_promo_discount",
+          "label": "On-Invoice Promo Discount",
+          "type": "deduction",
+          "amount": -6231.67
+        },
+        {
+          "step": "foc_value",
+          "label": "FOC / Free Goods Value",
+          "type": "deduction",
+          "amount": 0
+        },
+        {
+          "step": "rtv_credit_notes",
+          "label": "RTV / Credit Notes",
+          "type": "deduction",
+          "amount": -1005.28
+        },
+        {
+          "step": "net_sales_value",
+          "label": "Net Sales Value (NSV)",
+          "type": "subtotal",
+          "amount": 126281.03
+        },
+        {
+          "step": "total_cogs",
+          "label": "COGS",
+          "type": "deduction",
+          "amount": -102904.8
+        },
+        {
+          "step": "gross_margin",
+          "label": "Gross Margin",
+          "type": "total",
+          "amount": 23376.23,
+          "marginPct": 18.51
+        }
+      ]
+    },
+    "distributionKpis": {
+      "universeOutlets": 1409,
+      "activeBuyingOutlets": 6,
+      "numericDistributionPct": 0.43,
+      "weightedDistributionPct": 0.72,
+      "mslCompliancePct": 21.43,
+      "mslSkuCount": 7
+    },
+    "dataCompleteness": {
+      "liveOrdersCount": 49,
+      "liveReturnsCount": 8,
+      "skuMasterCount": 9,
+      "missingUnitCostSkus": [
+        "SKU-1",
+        "SKU-COLA-330",
+        "SKU-WATER-600"
+      ],
+      "missingChillerCostCount": 1407,
+      "hasLiveOrders": true,
+      "hasMslConfigured": true
+    },
+    "promoRoiCount": 0,
+    "promoRoiSample": [],
+    "chillerCapexSummary": {
+      "method": "straight_line_60_months",
+      "usefulLifeMonths": 60,
+      "configuredCostCount": 2,
+      "unconfiguredCostCount": 1407,
+      "totalCapEx": 30000,
+      "totalAccumulatedDepreciation": 7800,
+      "totalNetBookValue": 22200,
+      "totalMonthlyDepreciation": 500
+    },
+    "retrievalCandidatesCount": 2,
+    "q1ReportRows": [
+      {
+        "promoId": "prm_1796326790667_f013",
+        "name": "WaveC Zero-Fake Summer Promo",
+        "branch": "Cairo",
+        "schemeType": "discount",
+        "status": "active",
+        "budget": 10000,
+        "discountPct": 10,
+        "targetOutlets": 10,
+        "attributedOrders": 2,
+        "actualSpend": 96,
+        "actualRevenue": 703.73,
+        "estimatedRevenue": 703.73,
+        "incrementalLiftPct": null,
+        "roiPct": 133.05
+      },
+      {
+        "promoId": "prm_1796326942083_0d5a",
+        "name": "WaveC Zero-Fake Summer Promo",
+        "branch": "Cairo",
+        "schemeType": "discount",
+        "status": "active",
+        "budget": 10000,
+        "discountPct": 10,
+        "targetOutlets": 10,
+        "attributedOrders": 2,
+        "actualSpend": 86.4,
+        "actualRevenue": 703.73,
+        "estimatedRevenue": 703.73,
+        "incrementalLiftPct": null,
+        "roiPct": 158.95
+      },
+      {
+        "promoId": "prm_1796326980371_971b",
+        "name": "WaveC Zero-Fake Summer Promo",
+        "branch": "Cairo",
+        "schemeType": "discount",
+        "status": "active",
+        "budget": 10000,
+        "discountPct": 10,
+        "targetOutlets": 10,
+        "attributedOrders": 1,
+        "actualSpend": 38.88,
+        "actualRevenue": 314.93,
+        "estimatedRevenue": 314.93,
+        "incrementalLiftPct": null,
+        "roiPct": 92.72
+      }
+    ]
+  },
+  "quarterEndManager": {
+    "productivity360Summary": {
+      "repCount": 2,
+      "avgProductivityScore": 58.4,
+      "avgRouteAdherencePct": 96.7,
+      "avgGeofenceCompliancePct": 35.2,
+      "activeShifts": 0
+    },
+    "repsProductivity": [
+      {
+        "agentId": 1,
+        "agentName": "أمنية",
+        "branch": "CE",
+        "plannedCalls": 5,
+        "plannedVisits": 5,
+        "visitedPlanned": 5,
+        "unplannedCalls": 3,
+        "totalCalls": 8,
+        "actualVisits": 8,
+        "productiveCalls": 4,
+        "ecoCalls": 4,
+        "beatAdherencePct": 100,
+        "routeAdherencePct": 160,
+        "strikeRatePct": 50,
+        "actualOrderNsv": 93356.62,
+        "dropSize": 23339.16,
+        "dropSizeCases": 81.5,
+        "lppc": 21.25,
+        "revenuePerVisit": 11669.58,
+        "geofenceCompliancePct": 70.3,
+        "avgMinutesPerVisit": 15,
+        "firstCallAt": "2026-10-14T11:13:42.239Z",
+        "lastCallAt": "2026-12-03T20:40:02.309Z",
+        "shiftStatus": "completed",
+        "coachingCount": 4,
+        "productivityScore": 80.1,
+        "updatedAt": "2026-12-03T20:40:03.027Z"
+      },
+      {
+        "agentId": 2,
+        "agentName": "مينا",
+        "branch": "CE",
+        "plannedCalls": 3,
+        "plannedVisits": 3,
+        "visitedPlanned": 1,
+        "unplannedCalls": 0,
+        "totalCalls": 1,
+        "actualVisits": 1,
+        "productiveCalls": 1,
+        "ecoCalls": 1,
+        "beatAdherencePct": 33.3,
+        "routeAdherencePct": 33.3,
+        "strikeRatePct": 100,
+        "actualOrderNsv": 33225.96,
+        "dropSize": 33225.96,
+        "dropSizeCases": 108,
+        "lppc": 24,
+        "revenuePerVisit": 33225.96,
+        "geofenceCompliancePct": 0,
+        "avgMinutesPerVisit": 0,
+        "firstCallAt": "2026-12-03T20:39:54.503Z",
+        "lastCallAt": "2026-12-03T20:40:02.172Z",
+        "shiftStatus": "not_started",
+        "coachingCount": 0,
+        "productivityScore": 36.7,
+        "updatedAt": "2026-12-03T20:40:03.027Z"
+      }
+    ],
+    "repsCommissions": [
+      {
+        "agentId": 1,
+        "agentName": "أمنية",
+        "branch": "CE",
+        "period": "2026-12",
+        "targetConfigured": true,
+        "hasTarget": true,
+        "targetNsv": 60000,
+        "orderNsv": 93211.62,
+        "orderRevenue": 106261.16,
+        "orderCases": 326,
+        "ecoCalls": 3,
+        "attainmentPct": 155.4,
+        "attainmentTier": "Super-Accelerator (>=115%)",
+        "multiplier": 1.5,
+        "geofenceCompliancePct": 86.2,
+        "qrVerifiedCount": 24,
+        "geofenceGateThresholdPct": 85,
+        "geofenceGatePassed": true,
+        "baseCommission": 3364.23,
+        "bonusCommission": 2523.17,
+        "totalCommission": 5887.4
+      },
+      {
+        "agentId": 2,
+        "agentName": "مينا",
+        "branch": "CE",
+        "period": "2026-12",
+        "targetConfigured": true,
+        "hasTarget": true,
+        "targetNsv": 48000,
+        "orderNsv": 33225.96,
+        "orderRevenue": 37877.64,
+        "orderCases": 108,
+        "ecoCalls": 1,
+        "attainmentPct": 69.2,
+        "attainmentTier": "Below Threshold (<80%)",
+        "multiplier": 0,
+        "geofenceCompliancePct": 0,
+        "qrVerifiedCount": 0,
+        "geofenceGateThresholdPct": 85,
+        "geofenceGatePassed": false,
+        "baseCommission": 2164.52,
+        "bonusCommission": 0,
+        "totalCommission": 2164.52
+      }
+    ]
+  },
+  "quarterEndAgent": {
+    "qStats": {
+      "ordersBooked": 24,
+      "ordersBlockedCreditHold": 1,
+      "ordersBlockedVanOversell": 0,
+      "focLinesObserved": 0,
+      "pdcCleared": 2,
+      "pdcBounced": 1,
+      "iotAlertsTriggered": 1,
+      "slaTicketsCreated": 0,
+      "newOutletsOnboarded": 1,
+      "coachingSessionsClosed": 1,
+      "eodSettlementsSubmitted": 3,
+      "eodDiscrepanciesFlagged": 3,
+      "offlineBatchesSynced": 1,
+      "offlineConflictsIsolated": 1,
+      "chillerRetrievalsRequested": 1,
+      "invoicesIssuedCount": 24,
+      "creditNotesIssuedCount": 3
+    },
+    "rep1EndOfQuarterVanStock": [
+      {
+        "agentId": 1,
+        "skuCode": "BEV-COLA-330",
+        "openingPieces": 0,
+        "loadedPieces": 10704,
+        "soldPieces": 3528,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 72,
+        "closingPieces": 7176,
+        "updatedAt": "2026-12-03T20:40:02.078Z",
+        "skuName": "Bassem Cola Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 299,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 299
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-WATER-600",
+        "openingPieces": 0,
+        "loadedPieces": 48,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 48,
+        "updatedAt": "2026-12-03T19:05:58.425Z",
+        "skuName": "Nile Pure Mineral Water 600ml",
+        "caseFactor": 24,
+        "closingCases": 2,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 2
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-COLA-ZERO-330",
+        "openingPieces": 0,
+        "loadedPieces": 6624,
+        "soldPieces": 2520,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 4104,
+        "updatedAt": "2026-12-03T20:40:02.078Z",
+        "skuName": "Bassem Cola Zero Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 171,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 171
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-ORANGE-1L",
+        "openingPieces": 0,
+        "loadedPieces": 4608,
+        "soldPieces": 1440,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 3168,
+        "updatedAt": "2026-12-03T20:40:02.078Z",
+        "skuName": "Bassem Citrus Orange 1L PET",
+        "caseFactor": 24,
+        "closingCases": 132,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 132
+      }
+    ],
+    "rep2EndOfQuarterVanStock": [
+      {
+        "agentId": 2,
+        "skuCode": "BEV-COLA-330",
+        "openingPieces": 0,
+        "loadedPieces": 2880,
+        "soldPieces": 1728,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 1152,
+        "updatedAt": "2026-12-03T20:40:02.172Z",
+        "skuName": "Bassem Cola Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 48,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 48
+      },
+      {
+        "agentId": 2,
+        "skuCode": "BEV-ORANGE-1L",
+        "openingPieces": 0,
+        "loadedPieces": 1728,
+        "soldPieces": 864,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 864,
+        "updatedAt": "2026-12-03T20:40:02.172Z",
+        "skuName": "Bassem Citrus Orange 1L PET",
+        "caseFactor": 24,
+        "closingCases": 36,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 36
+      }
+    ]
+  },
+  "systemicFindings": [
+    "FAIL: Month 2: Heatwave IoT 13.2°C power-loss auto-creates Critical 24h SLA Ticket (ticket=undefined)",
+    "FAIL: Month 3: Pure Van Oversell on healthy outlet blocked with 409 INSUFFICIENT_VAN_STOCK (status=409, code=CREDIT_HOLD_BLOCKED)"
+  ]
+}

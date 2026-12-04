@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
+import '../services/storage.dart';
 import '../theme/app_tokens.dart';
 
 /// Shared elevated card container built 100% on [AppTokens].
@@ -77,11 +78,16 @@ class DashboardCard extends StatelessWidget {
   }
 }
 
-/// Executive / operational KPI card with tabular figures and optional tap drill-down.
+/// Executive / operational KPI card with tabular figures, plain-English subtitle,
+/// and an optional "?" formula/meaning popover.
 class HeroKpiCard extends StatelessWidget {
   final String label;
   final String value;
   final String? subtitle;
+  final String? plainDescription;
+  final String? formulaText;
+  final String? thresholdsSummary;
+  final String? dataSourceText;
   final String? badgeText;
   final Color? badgeColor;
   final IconData icon;
@@ -95,19 +101,157 @@ class HeroKpiCard extends StatelessWidget {
     required this.icon,
     required this.accent,
     this.subtitle,
+    this.plainDescription,
+    this.formulaText,
+    this.thresholdsSummary,
+    this.dataSourceText,
     this.badgeText,
     this.badgeColor,
     this.onTap,
   });
 
+  void _showHelpPopover(BuildContext context) {
+    final t = AppTokens.of(context);
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    final meaning = plainDescription ?? subtitle ?? label;
+
+    Widget buildBody() {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: accent),
+              SizedBox(width: t.spaceSm),
+              Expanded(
+                child: Text(label, style: t.cardTitle),
+              ),
+            ],
+          ),
+          SizedBox(height: t.spaceMd),
+          Text('What it measures', style: t.eyebrow),
+          SizedBox(height: t.spaceXs),
+          Text(meaning, style: t.bodyDefault),
+          if (formulaText != null && formulaText!.isNotEmpty) ...[
+            SizedBox(height: t.spaceMd),
+            Text('Formula', style: t.eyebrow),
+            SizedBox(height: t.spaceXs),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(t.spaceSm),
+              decoration: BoxDecoration(
+                color: t.canvasBg,
+                borderRadius: BorderRadius.circular(t.radiusSm),
+                border: Border.all(color: t.borderSubtle, width: t.borderWidth),
+              ),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  formulaText!,
+                  style: t.caption.copyWith(color: t.textPrimary, fontFamily: 'monospace'),
+                ),
+              ),
+            ),
+          ],
+          if (thresholdsSummary != null && thresholdsSummary!.isNotEmpty) ...[
+            SizedBox(height: t.spaceMd),
+            Text('Thresholds', style: t.eyebrow),
+            SizedBox(height: t.spaceXs),
+            Text(thresholdsSummary!, style: t.caption.copyWith(color: t.textPrimary)),
+          ],
+          if (dataSourceText != null && dataSourceText!.isNotEmpty) ...[
+            SizedBox(height: t.spaceMd),
+            Text(dataSourceText!, style: t.caption.copyWith(color: t.textMuted)),
+          ],
+        ],
+      );
+    }
+
+    if (isMobile) {
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: t.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(t.radiusLg)),
+        ),
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.all(t.spaceLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: EdgeInsets.only(bottom: t.spaceMd),
+                  decoration: BoxDecoration(
+                    color: t.borderSubtle,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              buildBody(),
+              SizedBox(height: t.spaceLg),
+              SizedBox(
+                height: 44,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Got it'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: t.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(t.radiusMd),
+          side: BorderSide(color: t.borderSubtle, width: t.borderWidth),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Padding(
+            padding: EdgeInsets.all(t.spaceLg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                buildBody(),
+                SizedBox(height: t.spaceMd),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppTokens.of(context);
     final effectiveBadgeColor = badgeColor ?? accent;
+    final hasHelp = (plainDescription != null && plainDescription!.isNotEmpty) ||
+        (formulaText != null && formulaText!.isNotEmpty);
+    final bool isMobile = MediaQuery.of(context).size.width < 768;
 
     return Semantics(
       button: onTap != null,
-      label: '$label: $value${subtitle != null ? ', $subtitle' : ''}',
+      label: '$label: $value${plainDescription != null ? ', $plainDescription' : (subtitle != null ? ', $subtitle' : '')}',
       child: DashboardCard(
         padding: EdgeInsets.all(t.spaceLg),
         onTap: onTap,
@@ -117,7 +261,7 @@ class HeroKpiCard extends StatelessWidget {
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Text(
@@ -127,7 +271,35 @@ class HeroKpiCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                SizedBox(width: t.spaceSm),
+                if (hasHelp)
+                  Tooltip(
+                    message: formulaText != null && formulaText!.isNotEmpty
+                        ? '${plainDescription ?? subtitle ?? label}\n$formulaText'
+                        : (plainDescription ?? subtitle ?? label),
+                    waitDuration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      color: t.surfaceHeader,
+                      borderRadius: BorderRadius.circular(t.radiusMd),
+                      border: Border.all(color: t.accentPrimary.withValues(alpha: 0.4), width: 1),
+                    ),
+                    textStyle: t.caption.copyWith(color: t.textPrimary),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => _showHelpPopover(context),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: Icon(
+                            Icons.help_outline_rounded,
+                            size: 16,
+                            color: t.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!hasHelp) SizedBox(width: t.spaceSm),
                 Container(
                   width: 32,
                   height: 32,
@@ -139,7 +311,7 @@ class HeroKpiCard extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: t.spaceMd),
+            SizedBox(height: t.spaceSm),
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
@@ -155,6 +327,15 @@ class HeroKpiCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (plainDescription != null && plainDescription!.isNotEmpty) ...[
+              SizedBox(height: t.spaceXs),
+              Text(
+                plainDescription!,
+                style: t.caption.copyWith(fontSize: 12, color: t.textSecondary),
+                maxLines: isMobile ? 2 : 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
             SizedBox(height: t.spaceSm),
             Wrap(
               spacing: t.spaceSm,
@@ -451,5 +632,658 @@ class DonutChartPainter extends CustomPainter {
     return oldDelegate.segments != segments ||
         oldDelegate.emptyTrackColor != emptyTrackColor ||
         oldDelegate.strokeWidth != strokeWidth;
+  }
+}
+
+/// Single point in the historical + 90-day forecast series.
+class ForecastPoint {
+  final String label;
+  final double value;
+  final double? lowBand;
+  final double? highBand;
+  final bool isProjected;
+
+  const ForecastPoint({
+    required this.label,
+    required this.value,
+    this.lowBand,
+    this.highBand,
+    this.isProjected = false,
+  });
+}
+
+/// Pure-Flutter [CustomPainter] rendering historical solid line,
+/// projected dashed line, and translucent P10-P90 confidence band.
+class ForecastLinePainter extends CustomPainter {
+  final List<ForecastPoint> points;
+  final Color historicalColor;
+  final Color forecastColor;
+  final Color gridColor;
+  final Color labelColor;
+  final int? selectedIndex;
+
+  const ForecastLinePainter({
+    required this.points,
+    required this.historicalColor,
+    required this.forecastColor,
+    required this.gridColor,
+    required this.labelColor,
+    this.selectedIndex,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+
+    const double leftPad = 8;
+    const double rightPad = 12;
+    const double topPad = 14;
+    const double bottomPad = 24;
+    final double chartW = math.max(10, size.width - leftPad - rightPad);
+    final double chartH = math.max(10, size.height - topPad - bottomPad);
+
+    double maxVal = 1;
+    for (final p in points) {
+      maxVal = math.max(maxVal, p.value);
+      if (p.highBand != null) maxVal = math.max(maxVal, p.highBand!);
+    }
+    maxVal *= 1.12;
+
+    double xFor(int idx) {
+      if (points.length == 1) return leftPad + chartW / 2;
+      return leftPad + (idx / (points.length - 1)) * chartW;
+    }
+
+    double yFor(double v) {
+      final ratio = (v / maxVal).clamp(0.0, 1.0);
+      return topPad + chartH - (ratio * chartH);
+    }
+
+    // Horizontal dashed gridlines at 0%, 50%, 100%
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1.0;
+    for (final frac in [0.0, 0.5, 1.0]) {
+      final y = topPad + chartH * (1.0 - frac);
+      _drawDashedLine(canvas, Offset(leftPad, y), Offset(leftPad + chartW, y), gridPaint, dash: 4, gap: 4);
+    }
+
+    final int firstProjIdx = points.indexWhere((p) => p.isProjected);
+    final int lastHistIdx = firstProjIdx > 0 ? firstProjIdx - 1 : (firstProjIdx == 0 ? -1 : points.length - 1);
+
+    // Today divider
+    if (lastHistIdx >= 0 && firstProjIdx > 0) {
+      final todayX = xFor(lastHistIdx);
+      final todayPaint = Paint()
+        ..color = labelColor.withValues(alpha: 0.45)
+        ..strokeWidth = 1.0;
+      _drawDashedLine(canvas, Offset(todayX, topPad), Offset(todayX, topPad + chartH), todayPaint, dash: 3, gap: 3);
+    }
+
+    // Translucent confidence band for projected points
+    if (firstProjIdx >= 0) {
+      final bandPath = Path();
+      final int anchorIdx = lastHistIdx >= 0 ? lastHistIdx : firstProjIdx;
+      final anchorY = yFor(points[anchorIdx].value);
+      bandPath.moveTo(xFor(anchorIdx), anchorY);
+
+      for (int i = firstProjIdx; i < points.length; i++) {
+        final hi = points[i].highBand ?? points[i].value;
+        bandPath.lineTo(xFor(i), yFor(hi));
+      }
+      for (int i = points.length - 1; i >= firstProjIdx; i--) {
+        final lo = points[i].lowBand ?? points[i].value;
+        bandPath.lineTo(xFor(i), yFor(lo));
+      }
+      bandPath.lineTo(xFor(anchorIdx), anchorY);
+      bandPath.close();
+
+      final bandPaint = Paint()
+        ..color = forecastColor.withValues(alpha: 0.16)
+        ..style = PaintingStyle.fill;
+      canvas.drawPath(bandPath, bandPaint);
+    }
+
+    // Historical solid line + subtle area fill
+    if (lastHistIdx >= 0) {
+      final histPath = Path();
+      final areaPath = Path();
+      for (int i = 0; i <= lastHistIdx; i++) {
+        final x = xFor(i);
+        final y = yFor(points[i].value);
+        if (i == 0) {
+          histPath.moveTo(x, y);
+          areaPath.moveTo(x, topPad + chartH);
+          areaPath.lineTo(x, y);
+        } else {
+          histPath.lineTo(x, y);
+          areaPath.lineTo(x, y);
+        }
+      }
+      areaPath.lineTo(xFor(lastHistIdx), topPad + chartH);
+      areaPath.close();
+
+      final areaPaint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            historicalColor.withValues(alpha: 0.18),
+            historicalColor.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromLTWH(leftPad, topPad, chartW, chartH));
+      canvas.drawPath(areaPath, areaPaint);
+
+      final histPaint = Paint()
+        ..color = historicalColor
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(histPath, histPaint);
+    }
+
+    // Projected dashed line
+    if (firstProjIdx >= 0) {
+      final projPaint = Paint()
+        ..color = forecastColor
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+
+      final int startIdx = lastHistIdx >= 0 ? lastHistIdx : firstProjIdx;
+      for (int i = startIdx; i < points.length - 1; i++) {
+        final p1 = Offset(xFor(i), yFor(points[i].value));
+        final p2 = Offset(xFor(i + 1), yFor(points[i + 1].value));
+        _drawDashedLine(canvas, p1, p2, projPaint, dash: 6, gap: 4);
+      }
+    }
+
+    // Dots & X-axis labels
+    for (int i = 0; i < points.length; i++) {
+      final x = xFor(i);
+      final y = yFor(points[i].value);
+      final isProj = points[i].isProjected;
+      final isSel = selectedIndex == i;
+      final dotColor = isProj ? forecastColor : historicalColor;
+
+      if (isSel) {
+        final guidePaint = Paint()
+          ..color = dotColor.withValues(alpha: 0.4)
+          ..strokeWidth = 1.0;
+        canvas.drawLine(Offset(x, topPad), Offset(x, topPad + chartH), guidePaint);
+        canvas.drawCircle(Offset(x, y), 6.0, Paint()..color = dotColor.withValues(alpha: 0.25));
+      }
+
+      canvas.drawCircle(Offset(x, y), isSel ? 4.0 : 3.0, Paint()..color = dotColor);
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: points[i].label,
+          style: TextStyle(
+            color: isSel ? dotColor : labelColor,
+            fontSize: 10,
+            fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset((x - tp.width / 2).clamp(0, size.width - tp.width), topPad + chartH + 6));
+    }
+  }
+
+  void _drawDashedLine(Canvas canvas, Offset start, Offset end, Paint paint, {double dash = 5, double gap = 4}) {
+    final dx = end.dx - start.dx;
+    final dy = end.dy - start.dy;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    if (dist <= 0) return;
+    final ux = dx / dist;
+    final uy = dy / dist;
+    double progress = 0;
+    while (progress < dist) {
+      final segEnd = math.min(progress + dash, dist);
+      canvas.drawLine(
+        Offset(start.dx + ux * progress, start.dy + uy * progress),
+        Offset(start.dx + ux * segEnd, start.dy + uy * segEnd),
+        paint,
+      );
+      progress += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ForecastLinePainter oldDelegate) {
+    return oldDelegate.points != points ||
+        oldDelegate.historicalColor != historicalColor ||
+        oldDelegate.forecastColor != forecastColor ||
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.labelColor != labelColor ||
+        oldDelegate.selectedIndex != selectedIndex;
+  }
+}
+
+/// 5-step progress tracker + "Where Is This Now & What Happens Next?" strip.
+class WorkflowProgressStepper extends StatefulWidget {
+  final List<String> steps;
+  final int currentStepIndex;
+  final String? currentOwnerRole;
+  final int? slaRemainingMinutes;
+  final String slaStatus;
+  final String? nextActionText;
+  final bool isRejected;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const WorkflowProgressStepper({
+    super.key,
+    this.steps = const ['Requested', 'Manager Approval', 'PO Issued', 'Goods Receipt', 'Deployed'],
+    required this.currentStepIndex,
+    this.currentOwnerRole,
+    this.slaRemainingMinutes,
+    this.slaStatus = 'on_track',
+    this.nextActionText,
+    this.isRejected = false,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  State<WorkflowProgressStepper> createState() => _WorkflowProgressStepperState();
+}
+
+class _WorkflowProgressStepperState extends State<WorkflowProgressStepper> {
+  bool _expandedMobile = false;
+
+  String _formatRole(String? role) {
+    switch (role) {
+      case 'owner':
+        return 'System Owner';
+      case 'admin':
+        return 'Administrator';
+      case 'regional_manager':
+        return 'Regional Manager';
+      case 'supervisor':
+        return 'Branch Supervisor';
+      case 'technician':
+        return 'Field Technician';
+      case 'agent':
+        return 'Sales Agent';
+      default:
+        return role ?? 'Completed';
+    }
+  }
+
+  String _formatSlaCountdown(int? minutes) {
+    if (minutes == null) return 'No SLA';
+    if (minutes <= 0) {
+      final over = minutes.abs();
+      final h = over ~/ 60;
+      final m = over % 60;
+      return 'Overdue by ${h}h ${m}m';
+    }
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (widget.slaStatus == 'warning') {
+      return 'Due in ${h}h ${m}m';
+    }
+    return '${h}h ${m}m left';
+  }
+
+  Color _slaColor(AppTokens t) {
+    if (widget.isRejected || widget.slaStatus == 'breached') return t.danger;
+    if (widget.slaStatus == 'warning') return t.caution;
+    return t.success;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    final steps = widget.steps.isNotEmpty
+        ? widget.steps
+        : const ['Requested', 'Manager Approval', 'PO Issued', 'Goods Receipt', 'Deployed'];
+    final safeIdx = widget.currentStepIndex.clamp(0, steps.length - 1);
+    final slaColor = _slaColor(t);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!isMobile)
+          Row(
+            children: List.generate(steps.length * 2 - 1, (i) {
+              if (i.isOdd) {
+                final stepBefore = i ~/ 2;
+                final completed = stepBefore < safeIdx && !widget.isRejected;
+                return Expanded(
+                  child: Container(
+                    height: 2,
+                    margin: const EdgeInsets.only(bottom: 18),
+                    color: completed ? t.success : t.borderSubtle,
+                  ),
+                );
+              }
+              final idx = i ~/ 2;
+              final isDone = idx < safeIdx || (idx == steps.length - 1 && safeIdx == steps.length - 1 && !widget.isRejected && widget.currentOwnerRole == null);
+              final isActive = idx == safeIdx && !isDone;
+              final activeColor = widget.isRejected
+                  ? t.danger
+                  : (widget.slaStatus == 'breached' ? t.danger : t.accentPrimary);
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: isActive ? 30 : 28,
+                    height: isActive ? 30 : 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isDone
+                          ? t.success
+                          : (isActive ? activeColor : t.canvasBg),
+                      border: Border.all(
+                        color: isDone
+                            ? t.success
+                            : (isActive ? activeColor : t.borderSubtle),
+                        width: 1.5,
+                      ),
+                      boxShadow: isActive
+                          ? [
+                              BoxShadow(
+                                color: activeColor.withValues(alpha: 0.22),
+                                spreadRadius: 4,
+                              )
+                            ]
+                          : null,
+                    ),
+                    child: Center(
+                      child: isDone
+                          ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                          : Text(
+                              '${idx + 1}',
+                              style: t.caption.copyWith(
+                                color: isActive ? Colors.white : t.textMuted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                  ),
+                  SizedBox(height: t.spaceXs),
+                  Text(
+                    steps[idx],
+                    style: t.caption.copyWith(
+                      fontSize: 11,
+                      fontWeight: isActive ? FontWeight.w700 : (isDone ? FontWeight.w600 : FontWeight.w400),
+                      color: isActive ? activeColor : (isDone ? t.textPrimary : t.textMuted),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Step ${safeIdx + 1} of ${steps.length} • ${steps[safeIdx]}',
+                      style: t.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: widget.isRejected ? t.danger : t.accentPrimary,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => setState(() => _expandedMobile = !_expandedMobile),
+                    borderRadius: BorderRadius.circular(t.radiusSm),
+                    child: SizedBox(
+                      height: 44,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Details', style: t.caption.copyWith(color: t.accentPrimary)),
+                            Icon(
+                              _expandedMobile ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                              size: 18,
+                              color: t.accentPrimary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: List.generate(steps.length, (idx) {
+                  final filled = idx <= safeIdx;
+                  return Expanded(
+                    child: Container(
+                      height: 4,
+                      margin: EdgeInsetsDirectional.only(end: idx < steps.length - 1 ? 4 : 0),
+                      decoration: BoxDecoration(
+                        color: filled
+                            ? (widget.isRejected ? t.danger : (idx < safeIdx ? t.success : t.accentPrimary))
+                            : t.borderSubtle,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              if (_expandedMobile) ...[
+                SizedBox(height: t.spaceSm),
+                ...List.generate(steps.length, (idx) {
+                  final done = idx < safeIdx;
+                  final active = idx == safeIdx;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Icon(
+                          done ? Icons.check_circle_rounded : (active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                          size: 15,
+                          color: done ? t.success : (active ? t.accentPrimary : t.textMuted),
+                        ),
+                        SizedBox(width: t.spaceSm),
+                        Text(
+                          '${idx + 1}. ${steps[idx]}',
+                          style: t.caption.copyWith(
+                            color: active ? t.textPrimary : t.textSecondary,
+                            fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ],
+          ),
+        SizedBox(height: t.spaceMd),
+        // "Where Is This Now & What Happens Next?" Strip
+        Container(
+          padding: EdgeInsets.all(t.spaceMd),
+          decoration: BoxDecoration(
+            color: t.canvasBg,
+            borderRadius: BorderRadius.circular(t.radiusMd),
+            border: Border.all(color: t.borderSubtle, width: t.borderWidth),
+          ),
+          child: Wrap(
+            spacing: t.spaceMd,
+            runSpacing: t.spaceSm,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.person_outline_rounded, size: 14, color: t.textSecondary),
+                  SizedBox(width: t.spaceXs),
+                  Text(
+                    widget.currentOwnerRole != null
+                        ? 'With: ${_formatRole(widget.currentOwnerRole)}'
+                        : (widget.isRejected ? 'Closed (Rejected)' : 'Completed'),
+                    style: t.caption.copyWith(color: t.textPrimary, fontWeight: FontWeight.w700),
+                  ),
+                  if (widget.slaRemainingMinutes != null && !widget.isRejected && widget.currentOwnerRole != null) ...[
+                    SizedBox(width: t.spaceSm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: slaColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(t.radiusPill),
+                        border: Border.all(color: slaColor.withValues(alpha: 0.5), width: 1),
+                      ),
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          _formatSlaCountdown(widget.slaRemainingMinutes),
+                          style: t.caption.copyWith(
+                            color: slaColor,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (widget.nextActionText != null && widget.nextActionText!.isNotEmpty)
+                Text(
+                  widget.nextActionText!,
+                  style: t.caption.copyWith(color: t.textSecondary, fontSize: 12),
+                ),
+              if (widget.actionLabel != null && widget.onAction != null)
+                SizedBox(
+                  height: isMobile ? 44 : 36,
+                  child: FilledButton.icon(
+                    onPressed: widget.onAction,
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                    label: Text(widget.actionLabel!),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dismissible zero-training contextual hint banner persisted per userId + screenKey.
+class ContextualHintBanner extends StatefulWidget {
+  final String userId;
+  final String screenKey;
+  final String whyText;
+  final String nextText;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const ContextualHintBanner({
+    super.key,
+    required this.userId,
+    required this.screenKey,
+    required this.whyText,
+    required this.nextText,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  State<ContextualHintBanner> createState() => _ContextualHintBannerState();
+}
+
+class _ContextualHintBannerState extends State<ContextualHintBanner> {
+  late bool _dismissed;
+
+  String get _storageKey => 'hint_dismissed_${widget.userId}_${widget.screenKey}';
+
+  @override
+  void initState() {
+    super.initState();
+    _dismissed = getLocalStorage(_storageKey) == 'true';
+  }
+
+  void _dismiss() {
+    setLocalStorage(_storageKey, 'true');
+    setState(() => _dismissed = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_dismissed) return const SizedBox.shrink();
+    final t = AppTokens.of(context);
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: t.spaceLg, vertical: t.spaceMd),
+      decoration: BoxDecoration(
+        color: t.accentPrimary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(t.radiusMd),
+        border: Border.all(color: t.accentPrimary.withValues(alpha: 0.30), width: 1),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lightbulb_outline_rounded, size: 20, color: t.accentPrimary),
+          SizedBox(width: t.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: "Why you're seeing this: ",
+                        style: t.caption.copyWith(fontWeight: FontWeight.w700, color: t.textPrimary),
+                      ),
+                      TextSpan(
+                        text: widget.whyText,
+                        style: t.caption.copyWith(color: t.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: t.spaceXs),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'What to do next: ',
+                        style: t.caption.copyWith(fontWeight: FontWeight.w700, color: t.accentPrimary),
+                      ),
+                      TextSpan(
+                        text: widget.nextText,
+                        style: t.caption.copyWith(fontWeight: FontWeight.w600, color: t.textPrimary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (widget.actionLabel != null && widget.onAction != null)
+            TextButton(
+              onPressed: widget.onAction,
+              child: Text(widget.actionLabel!),
+            ),
+          InkWell(
+            onTap: _dismiss,
+            borderRadius: BorderRadius.circular(22),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(Icons.close_rounded, size: 18, color: t.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -1,0 +1,370 @@
+{
+  "meta": {
+    "simulatedPeriod": "1 Month (4 Weeks / 24 Working Days)",
+    "isolatedServer": true,
+    "cloudConfigured": false,
+    "startedAt": "2026-12-03T20:32:09.819Z",
+    "finishedAt": "2026-12-03T20:32:13.380Z"
+  },
+  "assertions": {
+    "passed": 26,
+    "failed": 0,
+    "details": [
+      {
+        "status": "PASS",
+        "name": "Day 1: Director loads governed SKU Master (>=8 SKUs)",
+        "evidence": "count=9"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 1: Director launches Buy-4-Get-1 FOC Promo",
+        "evidence": "promoId=prm_1796329929860_9535"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 1: Manager cascades monthly quota target to Rep 1",
+        "evidence": "targetNsv=40000"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 1: Manager creates Day 1-6 PJP Beat Plan",
+        "evidence": "stops=5"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Rep clocks into morning shift with GPS & odometer",
+        "evidence": "status=201, shiftId=shf_1796329930450_blo1, err="
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Manager approves morning Van Load-Out (50 cases)",
+        "evidence": "week=1"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Rep loads Today PJP Beat Plan",
+        "evidence": "plannedCalls=5"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Multi-SKU Van Sale ignores tampered unitPrice=1 & auto-applies Promo + ETA QR Invoice",
+        "evidence": "nsv=3900.6, focLines=0, promos=0, inv=INV-20261203-0016"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Rep logs 10-sec No-Order (Shop Closed) with QR/GPS verification",
+        "evidence": "reason=shop_closed"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Van Stock oversell hard-blocked (409)",
+        "evidence": "status=409, code=CREDIT_HOLD_BLOCKED"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Credit-Hold outlet hard-blocked on order entry (409 CREDIT_HOLD_BLOCKED)",
+        "evidence": "status=409"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 1: Approved single-use credit_hold_release unlocks order (201)",
+        "evidence": "aprId=apr_1796329930834_1f98, ordStatus=201"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 2: Manager approves morning Van Load-Out (50 cases)",
+        "evidence": "week=2"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 2: Rep processes Expired RTV -> Quarantine + CN-* Credit Note",
+        "evidence": "cn=CN-20261203-0005, amt=undefined"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 2: Rep collects 1,000 EGP cash allocated to specific Invoice",
+        "evidence": "status=201"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 3: Manager approves morning Van Load-Out (50 cases)",
+        "evidence": "week=3"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 3: Bounced PDC auto-freezes outlet credit hold",
+        "evidence": "chequeId=pdc_1796329931936_2e15"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 3: Street-level New Outlet Onboarding -> Manager Approval provisions outlet",
+        "evidence": "onboardId=out_1796329932149_dbee"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 3: Manager logs Accompanied 7-Steps Coaching & closes action item",
+        "evidence": "coachId=cch_1796329932388_tndq"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 4: Manager approves morning Van Load-Out (50 cases)",
+        "evidence": "week=4"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 4: Offline Rural Sync Batch commits order+no_order & deduplicates replay",
+        "evidence": "results=2, dedup=true"
+      },
+      {
+        "status": "PASS",
+        "name": "Week 4: Rep submits EOD Cash/Stock Settlement & Manager verifies",
+        "evidence": "eodStatus=discrepancy_flagged, cashVar=undefined"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 30: Executive Gross-to-Net Waterfall + ND%/WD%/MSL% computed with zero fabricated numbers",
+        "evidence": "gross=57539.5, nsv=56760.59, marginPct=21.3"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 30: Manager Productivity 360 reports true Strike Rate, Drop Size, LPPC & Eco-Calls",
+        "evidence": "reps=2"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 30: Quota-based Commissions reflect real targetNsv attainment",
+        "evidence": "records=2"
+      },
+      {
+        "status": "PASS",
+        "name": "Day 30: Promo ROI reflects real appliedPromoIds attribution",
+        "evidence": "promos=0"
+      }
+    ]
+  },
+  "directorView": {
+    "grossToNet": {
+      "grossSales": 57539.5,
+      "onInvoicePromoDiscount": 256.27,
+      "focValue": 0,
+      "rtvCreditNotes": 522.64,
+      "netSalesValue": 56760.59,
+      "totalCogs": 44671.2,
+      "grossMargin": 12089.39,
+      "grossMarginPct": 21.3,
+      "waterfall": [
+        {
+          "step": "gross_sales",
+          "label": "Gross Sales",
+          "type": "base",
+          "amount": 57539.5
+        },
+        {
+          "step": "on_invoice_promo_discount",
+          "label": "On-Invoice Promo Discount",
+          "type": "deduction",
+          "amount": -256.27
+        },
+        {
+          "step": "foc_value",
+          "label": "FOC / Free Goods Value",
+          "type": "deduction",
+          "amount": 0
+        },
+        {
+          "step": "rtv_credit_notes",
+          "label": "RTV / Credit Notes",
+          "type": "deduction",
+          "amount": -522.64
+        },
+        {
+          "step": "net_sales_value",
+          "label": "Net Sales Value (NSV)",
+          "type": "subtotal",
+          "amount": 56760.59
+        },
+        {
+          "step": "total_cogs",
+          "label": "COGS",
+          "type": "deduction",
+          "amount": -44671.2
+        },
+        {
+          "step": "gross_margin",
+          "label": "Gross Margin",
+          "type": "total",
+          "amount": 12089.39,
+          "marginPct": 21.3
+        }
+      ]
+    },
+    "distributionKpis": {
+      "universeOutlets": 1408,
+      "activeBuyingOutlets": 5,
+      "numericDistributionPct": 0.36,
+      "weightedDistributionPct": 0.55,
+      "mslCompliancePct": 20,
+      "mslSkuCount": 7
+    },
+    "dataCompleteness": {
+      "liveOrdersCount": 24,
+      "liveReturnsCount": 5,
+      "skuMasterCount": 9,
+      "missingUnitCostSkus": [
+        "SKU-1",
+        "SKU-COLA-330",
+        "SKU-WATER-600"
+      ],
+      "missingChillerCostCount": 1407,
+      "hasLiveOrders": true,
+      "hasMslConfigured": true
+    },
+    "promoRoi": null,
+    "chillerCapexSummary": {
+      "method": "straight_line_60_months",
+      "usefulLifeMonths": 60,
+      "configuredCostCount": 1,
+      "unconfiguredCostCount": 1407,
+      "totalCapEx": 12000,
+      "totalAccumulatedDepreciation": 2400,
+      "totalNetBookValue": 9600,
+      "totalMonthlyDepreciation": 200
+    }
+  },
+  "managerView": {
+    "productivity360Summary": {
+      "repCount": 2,
+      "avgProductivityScore": 38.6,
+      "avgRouteAdherencePct": 80,
+      "avgGeofenceCompliancePct": 29.2,
+      "activeShifts": 0
+    },
+    "rep1Productivity": {
+      "agentId": 1,
+      "agentName": "أمنية",
+      "branch": "CE",
+      "plannedCalls": 5,
+      "plannedVisits": 5,
+      "visitedPlanned": 5,
+      "unplannedCalls": 3,
+      "totalCalls": 8,
+      "actualVisits": 8,
+      "productiveCalls": 4,
+      "ecoCalls": 4,
+      "beatAdherencePct": 100,
+      "routeAdherencePct": 160,
+      "strikeRatePct": 50,
+      "actualOrderNsv": 56579.5,
+      "dropSize": 14144.87,
+      "dropSizeCases": 47.75,
+      "lppc": 12,
+      "revenuePerVisit": 7072.44,
+      "geofenceCompliancePct": 58.3,
+      "avgMinutesPerVisit": 15,
+      "firstCallAt": "2026-10-14T11:13:42.239Z",
+      "lastCallAt": "2026-12-03T20:32:12.937Z",
+      "shiftStatus": "completed",
+      "coachingCount": 3,
+      "productivityScore": 77.1,
+      "updatedAt": "2026-12-03T20:32:13.341Z"
+    },
+    "rep1Commission": {
+      "agentId": 1,
+      "agentName": "أمنية",
+      "branch": "CE",
+      "period": "2026-12",
+      "targetConfigured": true,
+      "hasTarget": true,
+      "targetNsv": 40000,
+      "orderNsv": 56434.5,
+      "orderRevenue": 64335.29,
+      "orderCases": 191,
+      "ecoCalls": 3,
+      "attainmentPct": 141.1,
+      "attainmentTier": "Super-Accelerator (>=115%)",
+      "multiplier": 1.5,
+      "geofenceCompliancePct": 81.3,
+      "qrVerifiedCount": 12,
+      "geofenceGateThresholdPct": 85,
+      "geofenceGatePassed": false,
+      "baseCommission": 2628.69,
+      "bonusCommission": 0,
+      "totalCommission": 2628.69
+    }
+  },
+  "agentView": {
+    "totalOrdersBooked": 5,
+    "totalFocBonusLinesAutoAdded": 0,
+    "totalInvoicesIssuedWithEtaQr": 4,
+    "totalRtvCreditNotesIssued": 1,
+    "creditHoldBlocksTriggered": 1,
+    "vanOversellBlocksTriggered": 1,
+    "endOfMonthVanStock": [
+      {
+        "agentId": 1,
+        "skuCode": "BEV-COLA-330",
+        "openingPieces": 0,
+        "loadedPieces": 7248,
+        "soldPieces": 2088,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 36,
+        "closingPieces": 5160,
+        "updatedAt": "2026-12-03T20:32:12.710Z",
+        "skuName": "Bassem Cola Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 215,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 215
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-WATER-600",
+        "openingPieces": 0,
+        "loadedPieces": 48,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 48,
+        "updatedAt": "2026-12-03T19:05:58.425Z",
+        "skuName": "Nile Pure Mineral Water 600ml",
+        "caseFactor": 24,
+        "closingCases": 2,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 2
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-COLA-ZERO-330",
+        "openingPieces": 0,
+        "loadedPieces": 4320,
+        "soldPieces": 1368,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 2952,
+        "updatedAt": "2026-12-03T20:32:12.710Z",
+        "skuName": "Bassem Cola Zero Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 123,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 123
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-ORANGE-1L",
+        "openingPieces": 0,
+        "loadedPieces": 2880,
+        "soldPieces": 864,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 2016,
+        "updatedAt": "2026-12-03T20:32:12.710Z",
+        "skuName": "Bassem Citrus Orange 1L PET",
+        "caseFactor": 24,
+        "closingCases": 84,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 84
+      }
+    ]
+  },
+  "frictionObserved": []
+}

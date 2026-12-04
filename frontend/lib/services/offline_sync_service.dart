@@ -28,7 +28,7 @@ enum OutboxItemStatus {
 
 class OutboxItem {
   final String id;
-  final String type; // 'form_response' | 'condition'
+  final String type; // 'form_response' | 'condition' | 'order' | 'return' | 'collection' | 'no_order'
   final String customerName;
   final String chillerCode;
   final String clientTimestamp;
@@ -91,12 +91,16 @@ class OfflineSyncService extends ChangeNotifier {
   static const String _outboxStorageKey = 'p6_offline_outbox_v1';
   static const String _cursorStorageKey = 'p6_sync_cursor_v1';
   static const String _deltaCacheStorageKey = 'p6_sync_cache_v1';
+  // SPR-40 (v7.3): Safe offline photo & web localStorage budget guards
+  static const int maxPhotoBytes = 350 * 1024; // 350 KB per compressed photo
+  static const int maxTotalQueueBytes = 4 * 1024 * 1024; // 4 MB total localStorage budget
 
   final List<OutboxItem> _queue = [];
   bool _initialized = false;
   bool _isOnline = true;
   bool _isSyncing = false;
   bool _justSyncedSuccess = false;
+  bool _storageQuotaWarning = false;
   int _syncProgressCurrent = 0;
   int _syncProgressTotal = 0;
   String? _lastServerTime;
@@ -110,6 +114,14 @@ class OfflineSyncService extends ChangeNotifier {
   bool get isOnline => _isOnline;
   bool get isSyncing => _isSyncing;
   bool get justSyncedSuccess => _justSyncedSuccess;
+  bool get storageQuotaWarning => _storageQuotaWarning;
+  int get estimatedQueueBytes {
+    try {
+      return utf8.encode(jsonEncode(_queue.map((e) => e.toJson()).toList())).length;
+    } catch (_) {
+      return 0;
+    }
+  }
   int get syncProgressCurrent => _syncProgressCurrent;
   int get syncProgressTotal => _syncProgressTotal;
   String? get lastServerTime => _lastServerTime;
@@ -147,11 +159,79 @@ class OfflineSyncService extends ChangeNotifier {
 
   void _persistQueue() {
     try {
-      setLocalStorage(
-        _outboxStorageKey,
-        jsonEncode(_queue.map((e) => e.toJson()).toList()),
-      );
-    } catch (_) {}
+      final encoded = jsonEncode(_queue.map((e) => e.toJson()).toList());
+      if (utf8.encode(encoded).length > maxTotalQueueBytes) {
+        _storageQuotaWarning = true;
+      }
+      setLocalStorage(_outboxStorageKey, encoded);
+    } catch (_) {
+      _storageQuotaWarning = true;
+    }
+  }
+
+  /// SPR-40 (v7.3): Queue a compressed offline photo attachment with strict storage-budget guard.
+  /// Prevents silent web localStorage QuotaExceededError crashes during high-volume field days.
+  Future<Map<String, dynamic>> enqueuePhotoAttachment({
+    required String chillerCode,
+    required String customerName,
+    required String photoBase64,
+    String category = 'merchandising',
+    String? notes,
+  }) async {
+    await init();
+    final photoBytes = utf8.encode(photoBase64).length;
+    if (photoBytes > maxPhotoBytes) {
+      _storageQuotaWarning = true;
+      notifyListeners();
+      return {
+        'accepted': false,
+        'reason': 'PHOTO_TOO_LARGE',
+        'photoBytes': photoBytes,
+        'maxPhotoBytes': maxPhotoBytes,
+      };
+    }
+
+    final currentBytes = estimatedQueueBytes;
+    if (currentBytes + photoBytes > maxTotalQueueBytes) {
+      _storageQuotaWarning = true;
+      notifyListeners();
+      return {
+        'accepted': false,
+        'reason': 'STORAGE_QUOTA_BUDGET_EXCEEDED',
+        'currentQueueBytes': currentBytes,
+        'maxTotalQueueBytes': maxTotalQueueBytes,
+      };
+    }
+
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final item = OutboxItem(
+      id: _generateIdempotencyKey('photo'),
+      type: 'photo_attachment',
+      customerName: customerName,
+      chillerCode: chillerCode,
+      clientTimestamp: nowIso,
+      attachmentCount: 1,
+      payload: {
+        'chillerCode': chillerCode,
+        'customerName': customerName,
+        'category': category,
+        'photoBase64': photoBase64,
+        'byteSize': photoBytes,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      },
+      status: OutboxItemStatus.queued,
+    );
+
+    _queue.add(item);
+    _justSyncedSuccess = false;
+    _persistQueue();
+    notifyListeners();
+    return {
+      'accepted': true,
+      'item': item,
+      'photoBytes': photoBytes,
+      'estimatedQueueBytes': estimatedQueueBytes,
+    };
   }
 
   void setOnline(bool online) {
@@ -225,6 +305,190 @@ class OfflineSyncService extends ChangeNotifier {
       customerName: customerName,
       chillerCode: chillerCode,
       clientTimestamp: nowIso,
+      payload: payload,
+      status: OutboxItemStatus.queued,
+    );
+
+    _queue.add(item);
+    _justSyncedSuccess = false;
+    _persistQueue();
+    notifyListeners();
+    return item;
+  }
+
+  /// Sprint 37 (v7.0): Queue an offline commercial sales order (presale or van_sale)
+  Future<OutboxItem> enqueueOrder({
+    required String chillerCode,
+    required String customerName,
+    required List<Map<String, dynamic>> items,
+    String? customerCode,
+    String? branch,
+    String channel = 'traditional_trade',
+    String orderType = 'presale',
+    String paymentTerms = 'credit',
+    bool posmCompliant = true,
+    String? creditHoldReleaseId,
+    String? priceOverrideApprovalId,
+    String? notes,
+  }) async {
+    await init();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final payload = <String, dynamic>{
+      'chillerCode': chillerCode,
+      'customerName': customerName,
+      if (customerCode != null && customerCode.trim().isNotEmpty) 'customerCode': customerCode.trim(),
+      if (branch != null && branch.trim().isNotEmpty) 'branch': branch.trim(),
+      'channel': channel,
+      'orderType': orderType,
+      'paymentTerms': paymentTerms,
+      'posmCompliant': posmCompliant,
+      'items': items,
+      if (creditHoldReleaseId != null && creditHoldReleaseId.trim().isNotEmpty)
+        'creditHoldReleaseId': creditHoldReleaseId.trim(),
+      if (priceOverrideApprovalId != null && priceOverrideApprovalId.trim().isNotEmpty)
+        'priceOverrideApprovalId': priceOverrideApprovalId.trim(),
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    };
+
+    final item = OutboxItem(
+      id: _generateIdempotencyKey('ord'),
+      type: 'order',
+      customerName: customerName,
+      chillerCode: chillerCode,
+      clientTimestamp: nowIso,
+      payload: payload,
+      status: OutboxItemStatus.queued,
+    );
+
+    _queue.add(item);
+    _justSyncedSuccess = false;
+    _persistQueue();
+    notifyListeners();
+    return item;
+  }
+
+  /// Sprint 37 (v7.0): Queue an offline sales return / RTV (good or bad stock)
+  Future<OutboxItem> enqueueReturn({
+    required String chillerCode,
+    required String customerName,
+    required String reasonCode,
+    required List<Map<String, dynamic>> items,
+    String? stockType,
+    String? customerCode,
+    String? branch,
+    String? invoiceId,
+    String? orderId,
+  }) async {
+    await init();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final payload = <String, dynamic>{
+      'chillerCode': chillerCode,
+      'customerName': customerName,
+      'reasonCode': reasonCode,
+      if (stockType != null && stockType.trim().isNotEmpty) 'stockType': stockType.trim(),
+      if (customerCode != null && customerCode.trim().isNotEmpty) 'customerCode': customerCode.trim(),
+      if (branch != null && branch.trim().isNotEmpty) 'branch': branch.trim(),
+      if (invoiceId != null && invoiceId.trim().isNotEmpty) 'invoiceId': invoiceId.trim(),
+      if (orderId != null && orderId.trim().isNotEmpty) 'orderId': orderId.trim(),
+      'items': items,
+    };
+
+    final item = OutboxItem(
+      id: _generateIdempotencyKey('rtv'),
+      type: 'return',
+      customerName: customerName,
+      chillerCode: chillerCode,
+      clientTimestamp: nowIso,
+      payload: payload,
+      status: OutboxItemStatus.queued,
+    );
+
+    _queue.add(item);
+    _justSyncedSuccess = false;
+    _persistQueue();
+    notifyListeners();
+    return item;
+  }
+
+  /// Sprint 37 (v7.0): Queue an offline payment collection (cash, bank_transfer, or PDC cheque)
+  Future<OutboxItem> enqueueCollection({
+    required String chillerCode,
+    required String customerName,
+    required double amount,
+    required String paymentMethod,
+    String? customerCode,
+    String? branch,
+    String? invoiceId,
+    String? reference,
+    String? chequeNumber,
+    String? bankName,
+    String? maturityDate,
+  }) async {
+    await init();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final payload = <String, dynamic>{
+      'chillerCode': chillerCode,
+      'customerName': customerName,
+      'amount': amount,
+      'paymentMethod': paymentMethod,
+      if (customerCode != null && customerCode.trim().isNotEmpty) 'customerCode': customerCode.trim(),
+      if (branch != null && branch.trim().isNotEmpty) 'branch': branch.trim(),
+      if (invoiceId != null && invoiceId.trim().isNotEmpty) 'invoiceId': invoiceId.trim(),
+      if (reference != null && reference.trim().isNotEmpty) 'reference': reference.trim(),
+      if (chequeNumber != null && chequeNumber.trim().isNotEmpty) 'chequeNumber': chequeNumber.trim(),
+      if (bankName != null && bankName.trim().isNotEmpty) 'bankName': bankName.trim(),
+      if (maturityDate != null && maturityDate.trim().isNotEmpty) 'maturityDate': maturityDate.trim(),
+    };
+
+    final item = OutboxItem(
+      id: _generateIdempotencyKey('col'),
+      type: 'collection',
+      customerName: customerName,
+      chillerCode: chillerCode,
+      clientTimestamp: nowIso,
+      payload: payload,
+      status: OutboxItemStatus.queued,
+    );
+
+    _queue.add(item);
+    _justSyncedSuccess = false;
+    _persistQueue();
+    notifyListeners();
+    return item;
+  }
+
+  /// Sprint 37 (v7.0): Queue an offline no-order visit log with GPS geofence coordinates
+  Future<OutboxItem> enqueueNoOrder({
+    required String chillerCode,
+    required String customerName,
+    required String reasonCode,
+    String? branch,
+    String? notes,
+    double? checkInLat,
+    double? checkInLng,
+    int? checkInDistanceM,
+    bool? geofenceVerified,
+  }) async {
+    await init();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final payload = <String, dynamic>{
+      'chillerCode': chillerCode,
+      'customerName': customerName,
+      'reasonCode': reasonCode,
+      if (branch != null && branch.trim().isNotEmpty) 'branch': branch.trim(),
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      if (checkInLat != null && checkInLng != null) 'checkInLat': checkInLat,
+      if (checkInLat != null && checkInLng != null) 'checkInLng': checkInLng,
+    };
+
+    final item = OutboxItem(
+      id: _generateIdempotencyKey('noor'),
+      type: 'no_order',
+      customerName: customerName,
+      chillerCode: chillerCode,
+      clientTimestamp: nowIso,
+      checkInDistanceM: checkInDistanceM,
+      geofenceVerified: geofenceVerified,
       payload: payload,
       status: OutboxItemStatus.queued,
     );

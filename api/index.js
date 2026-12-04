@@ -2,29 +2,49 @@ import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
-import auditLogger from './audit_logger.js';
-import { attachUser } from './middleware/auth.js';
+import auditLogger from '../backend/audit_logger.js';
+import { attachUser } from '../backend/middleware/auth.js';
 import {
   ALLOWED_ATTACHMENT_EXTS,
   buildCorsOptions,
   getClientIp
-} from './utils/security.js';
+} from '../backend/utils/security.js';
 import {
   isCloudStorageConfigured,
   getHasSyncedWithCloud,
   syncWithCloudStorage
-} from './services/storage.js';
+} from '../backend/services/storage.js';
 
-import adminRoutes from './routes/admin.js';
-import authRoutes from './routes/auth.js';
-import batchesRoutes from './routes/batches.js';
-import chillersRoutes from './routes/chillers.js';
-import agentsRoutes from './routes/agents.js';
-import formsRoutes from './routes/forms.js';
-import ticketsRoutes from './routes/tickets.js';
-import syncRoutes from './routes/sync.js';
-import insightsRoutes from './routes/insights.js';
-import integrationsRoutes from './routes/integrations.js';
+import adminRoutes from '../backend/routes/admin.js';
+import authRoutes from '../backend/routes/auth.js';
+import batchesRoutes from '../backend/routes/batches.js';
+import chillersRoutes from '../backend/routes/chillers.js';
+import agentsRoutes from '../backend/routes/agents.js';
+import formsRoutes from '../backend/routes/forms.js';
+import ticketsRoutes from '../backend/routes/tickets.js';
+import syncRoutes from '../backend/routes/sync.js';
+import insightsRoutes from '../backend/routes/insights.js';
+import integrationsRoutes from '../backend/routes/integrations.js';
+import analyticsRoutes from '../backend/routes/analytics.js';
+import datalakeRoutes from '../backend/routes/datalake.js';
+import productivityRoutes from '../backend/routes/productivity.js';
+import workforceRoutes from '../backend/routes/workforce.js';
+import ordersRoutes from '../backend/routes/orders.js';
+import workflowsRoutes from '../backend/routes/workflows.js';
+import procurementRoutes from '../backend/routes/procurement.js';
+import inventoryRoutes from '../backend/routes/inventory.js';
+import financeRoutes from '../backend/routes/finance.js';
+import promotionsRoutes from '../backend/routes/promotions.js';
+import copilotRoutes from '../backend/routes/copilot.js';
+import messagingRoutes from '../backend/routes/messaging.js';
+import iotRoutes from '../backend/routes/iot.js';
+import localizationRoutes from '../backend/routes/localization.js';
+import reportsRoutes from '../backend/routes/reports.js';
+import enterpriseRoutes from '../backend/routes/enterprise.js';
+import adminUsersRoutes from '../backend/routes/adminUsers.js';
+import catalogRoutes from '../backend/routes/catalog.js';
+import pjpRoutes from '../backend/routes/pjp.js';
+import vanSalesRoutes from '../backend/routes/vanSales.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -101,6 +121,14 @@ router.use((req, res, next) => {
       else if (req.path.includes('/agents')) category = 'agents';
       else if (req.path.includes('/forms') || req.path.includes('/form-responses')) category = 'forms';
       else if (req.path.includes('/tickets')) category = 'tickets';
+      else if (req.path.includes('/inventory')) category = 'inventory';
+      else if (req.path.includes('/finance')) category = 'finance';
+      else if (req.path.includes('/promotions')) category = 'promotions';
+      else if (req.path.includes('/reports')) category = 'reports';
+      else if (req.path.includes('/enterprise')) category = 'enterprise';
+      else if (req.path.includes('/admin/users') || req.path.includes('/admin/permissions')) category = 'user_admin';
+      else if (req.path.includes('/pjp')) category = 'pjp';
+      else if (req.path.includes('/van-sales')) category = 'van_sales';
     }
 
     const defaultDetails = req.auditEvent.details || `${req.method} ${req.originalUrl || req.url} responded with status ${res.statusCode}`;
@@ -139,6 +167,26 @@ router.use(ticketsRoutes);
 router.use('/sync', syncRoutes);
 router.use(insightsRoutes);
 router.use('/integrations', integrationsRoutes);
+router.use('/analytics', analyticsRoutes);
+router.use('/datalake', datalakeRoutes);
+router.use('/productivity', productivityRoutes);
+router.use('/workforce', workforceRoutes);
+router.use('/orders', ordersRoutes);
+router.use('/workflows', workflowsRoutes);
+router.use('/procurement', procurementRoutes);
+router.use('/inventory', inventoryRoutes);
+router.use('/finance', financeRoutes);
+router.use('/promotions', promotionsRoutes);
+router.use('/copilot', copilotRoutes);
+router.use('/messaging', messagingRoutes);
+router.use('/iot', iotRoutes);
+router.use('/localization', localizationRoutes);
+router.use('/reports', reportsRoutes);
+router.use('/enterprise', enterpriseRoutes);
+router.use('/admin', adminUsersRoutes);
+router.use('/catalog', catalogRoutes);
+router.use('/pjp', pjpRoutes);
+router.use('/van-sales', vanSalesRoutes);
 
 app.get(['/', '/index.html'], (req, res) => {
   const publicIndex = path.resolve('public/index.html');

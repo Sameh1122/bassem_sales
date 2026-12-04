@@ -488,3 +488,669 @@ Copy this block for each new story:
      - Every exception card exposes direct actions: **`Investigate 360°`** (opens `Customer360Drawer` for the chiller/outlet or applies branch cross-filter), **`Assign`** (opens quick Rep/Technician assignment dialog), and **`Create Ticket`** (opens pre-filled Maintenance/SLA Ticket dialog).
   5. **RBAC, Territory Isolation & RTL:**
      - `supervisor` and branch-scoped `regional_manager` see cross-filters and EBM items strictly within their authorized `branch`/`team_agent_ids`; numeric counts and impact metrics remain `Directionality.ltr` in `Locale('ar')`.
+
+---
+
+## Sprint 13 Stories (`v4.5-alpha` — Medallion Data Lakehouse, 360° Sales Productivity & Daily Shift Lifecycle)
+
+### `[STORY-026]` Medallion Data Lakehouse Core (`Bronze → Silver → Gold`) (`v4.5-alpha`)
+- **Sprint:** Sprint 13 (`v4.5-alpha`)
+- **Linked PO Goal:** `v4.5` Medallion Data Lakehouse Core ([VISION_AND_ROADMAP.md §11.2, §11.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** [ARCHITECTURE_DECISIONS.md `ADR-011` §1–2](../04-tech-lead/ARCHITECTURE_DECISIONS.md) (`api/services/dataLake.js`, `api/routes/datalake.js`, `GET /api/datalake/summary`, `POST /api/datalake/materialize`), `DashboardViewScreen` (`Workforce 360°` / Lakehouse Health)
+- **As a** System Owner, Regional Manager, Operations Admin, or Branch Supervisor, **I want** an immutable Medallion Data Lakehouse (`Bronze` append-only event log → `Silver` cleansed/deduplicated masters → `Gold` materialized 360° marts) with freshness/lineage telemetry and on-demand materialization, **so that** field events never suffer data loss and all productivity and branch analytics run on conformed, audit-grade marts.
+- **Acceptance Criteria:**
+  1. **Immutable Bronze Event Log (`dbStore.lake_bronze`):**
+     - Append-only ingestion (`excel_row`, `audit_event`, `shift_event`, `order_event`, `condition_event`, `coaching_event`) using a standard envelope (`eventId`, `eventType`, `source`, `schemaVersion`, `ingestedAt`, `actorUserId`, `idempotencyKey`, `payload`).
+     - Deduplicates on `idempotencyKey` when provided and never mutates or deletes existing Bronze records.
+  2. **Cleansed Silver Master Entities (`dbStore.lake_silver`):**
+     - Deduplicates and conforms `master_outlets` (by normalized `customerName + branch`), `master_chillers` (by uppercase trimmed `chillerCode`), and `master_reps`, attaching `completenessFlags` (`hasGps`, `hasCondition`, `hasEfficiency`, `hasAssignee`, `completenessScore`).
+  3. **Materialized Gold 360° Marts (`dbStore.lake_gold`):**
+     - Materializes `gold_rep_productivity`, `gold_branch_performance`, and `gold_asset_lifecycle` with `lastMaterializedAt` timestamps.
+  4. **Lakehouse Summary & Materialization APIs:**
+     - `GET /api/datalake/summary` (`requireAuth`, `owner`, `admin`, `regional_manager`, branch-scoped `supervisor`) returns Bronze event counts by type, Silver/Gold entity counts, `lineage.freshnessStatus`, and `schemaHealth`.
+     - `POST /api/datalake/materialize` (`requireAdmin`: `owner`, `admin`, `regional_manager`) rebuilds Silver and Gold marts (with optional `backfillFromStore: true` idempotent Bronze seeding) and persists via `saveDbStore`.
+  5. **RBAC, Territory Isolation & RTL:**
+     - `supervisor` sees Silver/Gold counts filtered to their `branch`/`supervised_agent_ids`; `agent` and `technician` have no access to lakehouse administration endpoints; numeric counts and timestamps remain `Directionality.ltr` in `Locale('ar')`.
+
+### `[STORY-027]` 360° Sales Productivity Scorecard (`v4.5-alpha`)
+- **Sprint:** Sprint 13 (`v4.5-alpha`)
+- **Linked PO Goal:** `v4.5` Sales Productivity 360° Scorecard ([VISION_AND_ROADMAP.md §11.3, §11.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** [ARCHITECTURE_DECISIONS.md `ADR-011` §2C](../04-tech-lead/ARCHITECTURE_DECISIONS.md) (`GET /api/productivity/360`, `gold_rep_productivity`, `gold_branch_performance`), `DashboardViewScreen` (`Workforce 360°` / Rep Scorecard)
+- **As a** System Owner, Regional Manager, Operations Admin, Branch Supervisor, or Field Sales Agent, **I want** a deterministic 360° Sales Productivity Scorecard (`GET /api/productivity/360`) combining Route Adherence, Strike Rate, Revenue per Visit, Geofence Compliance, Avg Minutes per Visit, and Shift Status into a `0–100` Productivity Score, **so that** field execution quality and commercial conversion are measured objectively across reps and branches.
+- **Acceptance Criteria:**
+  1. **Composite `0–100` Productivity Score & Core KPIs:**
+     - Computes per-rep and per-branch metrics: `plannedVisits`, `actualVisits`, `routeAdherencePct`, `strikeRatePct`, `revenuePerVisit`, `geofenceCompliancePct` (`<= 100m`), `avgMinutesPerVisit`, `shiftStatus` (`not_started` | `active` | `completed`), `coachingCount`, and weighted `productivityScore = 0.35 * min(routeAdherencePct, 100) + 0.25 * strikeRatePct + 0.25 * geofenceCompliancePct + 0.15 * (shiftStatus !== 'not_started' ? 100 : 0)`.
+  2. **Role-Scoped Endpoint (`GET /api/productivity/360`):**
+     - Supports `?date=YYYY-MM-DD`, `?branch=<name>`, and `?agentId=<id>`.
+     - `agent` is strictly forced to their own `agentId` (`403 Forbidden` if querying another rep); `supervisor` is scoped to `supervised_agent_ids`/`branch`; `owner`, `admin`, and `regional_manager` view fleet or branch-filtered scorecards.
+  3. **Scorecard UI (`DashboardViewScreen`):**
+     - Displays summary KPIs (`avgProductivityScore`, `avgRouteAdherencePct`, `avgGeofenceCompliancePct`, `activeShifts`), ranked rep scorecard rows, and branch productivity rollups using `AppTokens.of(context)` across Dark, Light, and Outdoor themes.
+  4. **Edge Cases & Arabic RTL:**
+     - Zero planned/actual visits or missing GPS check-ins resolve cleanly to `0` without `NaN` or division-by-zero; numeric scores, percentages, and currency metrics remain `Directionality.ltr` in `Locale('ar')`.
+
+### `[STORY-028]` Daily Shift Check-In/Out & EOD Settlement (`v4.5-alpha`)
+- **Sprint:** Sprint 13 (`v4.5-alpha`)
+- **Linked PO Goal:** `v4.5` Daily Shift & Attendance Lifecycle ([VISION_AND_ROADMAP.md §11.4, §11.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** [ARCHITECTURE_DECISIONS.md `ADR-011` §2D](../04-tech-lead/ARCHITECTURE_DECISIONS.md) (`POST /api/workforce/shifts`, `GET /api/workforce/shifts`, `dbStore.shift_logs`), `DashboardViewScreen` ("My Day" / Shift & EOD Settlement Card)
+- **As a** Field Sales Agent, Maintenance Technician, or Branch Supervisor, **I want** a Daily Shift Check-In/Out and End-of-Day (EOD) Settlement workflow with GPS/odometer capture and automatic shift summary metrics, **so that** morning attendance is verified, active shifts are tracked in real time, and end-of-day route and audit compliance is settled cleanly.
+- **Acceptance Criteria:**
+  1. **Morning Shift Start (`POST /api/workforce/shifts` with `action: 'start'`):**
+     - Accepts optional `lat`, `lng`, `odometerKm`, and `notes`, creates an active record in `dbStore.shift_logs`, appends an immutable `'shift_event'` to `dbStore.lake_bronze`, refreshes `gold_rep_productivity`, persists via `saveDbStore`, and returns `201 Created`.
+     - Rejects duplicate `'start'` if an open shift already exists for today (`409 Conflict`).
+  2. **End-of-Day (EOD) Settlement (`POST /api/workforce/shifts` with `action: 'end'`):**
+     - Closes the active shift (rejects with `400 Bad Request` if no active shift exists or invalid `action`), appends `'shift_event'` to `lake_bronze`, and returns `{ success: true, shift, eodSummary }` (`200 OK`) computing `durationMinutes`, `distanceKm` (`endOdometerKm - startOdometerKm` when both provided), `visitsCompletedToday`, and `geofenceComplianceTodayPct`.
+  3. **Shift History & Active Status (`GET /api/workforce/shifts`):**
+     - Supports `?date=YYYY-MM-DD`, `?agentId=<id>`, `?branch=<name>`, and `?status=active|completed`.
+     - `agent` and `technician` see own shifts only; `supervisor` sees `supervised_agent_ids`/`branch`; `owner`, `admin`, and `regional_manager` see all shifts.
+  4. **UI, Accessibility & Arabic RTL:**
+     - Field reps and technicians see a clear **Start Shift / Active Shift / End Shift (EOD Settlement)** card on `Home` (`DashboardViewScreen`) with `>= 44x44` touch targets, `AppToast` feedback, `AppTokens` theme support, and `Directionality.ltr` on timestamps, durations, and odometer/distance values in `Locale('ar')`.
+
+---
+
+## Sprint 14 Stories (`v4.5-beta` — In-Visit Order & SKU OOS/Promo Capture)
+
+### `[STORY-029]` In-Visit Order & SKU OOS/Promo Capture (`v4.5-beta`)
+- **Sprint:** Sprint 14 (`v4.5-beta`)
+- **Linked PO Goal:** `v4.5` Unified In-Visit Order & Promo Execution ([VISION_AND_ROADMAP.md §11.4, §11.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** [ARCHITECTURE_DECISIONS.md `ADR-011` §3](../04-tech-lead/ARCHITECTURE_DECISIONS.md) (`POST /api/orders`, `GET /api/orders`, `dbStore.orders`, `lake_bronze` `'order_event'`, `gold_rep_productivity`), `FormFillerDialog` / `Customer360Drawer`
+- **As a** Field Sales Agent, Branch Supervisor, or Operations Admin, **I want** to capture SKU-level replenishment orders, Out-of-Stock (OOS) flags, and POSM/promo compliance directly inside the store visit flow, **so that** physical cooler visits convert immediately into tracked orders and restock alerts without switching apps.
+- **Acceptance Criteria:**
+  1. **In-Visit Order & OOS Capture (`POST /api/orders`):**
+     - Requires `requireAuth` and `requireRoles('owner', 'admin', 'regional_manager', 'supervisor', 'agent')` (strictly territory-scoped for `agent` and `supervisor`; `technician` receives `403 Forbidden`).
+     - Accepts `chillerCode`, optional `formResponseId`, line items (`items: [{ skuCode, skuName, qty, unitPrice }]` with `qty > 0` and `unitPrice >= 0`), `oosSkus[]`, and `promoCompliance` (`{ compliant: boolean, notes, photoUrl }`).
+     - Computes `totalAmount` server-side, persists the order in `dbStore.orders`, appends an immutable `'order_event'` to `dbStore.lake_bronze`, updates `strikeRatePct` and `revenuePerVisit` in `gold_rep_productivity`, and persists via `saveDbStore`.
+  2. **Order History & OOS Feed (`GET /api/orders`):**
+     - Supports `?chillerCode=`, `?agentId=`, `?branch=`, and `?hasOos=true|false` filters with strict RBAC/territory isolation (`agent` sees own orders only; `supervisor` sees team/branch orders).
+     - Feeds recurring SKU OOS patterns into the Management by Exception (EBM) feed as restock/merchandising alerts.
+  3. **Offline Outbox & Validation:**
+     - Supports queuing in-visit orders in the offline outbox with `idempotencyKey` deduplication (`POST /api/sync/batch`) when connectivity is unavailable.
+     - Rejects empty/invalid payloads (`qty <= 0`, negative `unitPrice`, or unknown `chillerCode`) with `400`/`404` and inline validation feedback.
+  4. **UI, Themes & Arabic RTL:**
+     - Accessible from `FormFillerDialog` (embedded "Order & OOS" step) and `Customer360Drawer` (**Log Replenishment Order** CTA) using `AppTokens.of(context)` across Dark, Light, and Outdoor themes, with `>= 44x44` touch targets and `Directionality.ltr` on SKU codes, quantities, and currency totals in `Locale('ar')`.
+
+---
+
+## Sprint 15 Stories (`v4.5-rc` — Supervisor 1:1 Coaching & Commission Tier Engine)
+
+### `[STORY-030]` Supervisor 1:1 Coaching & Commission Tier Engine (`v4.5-rc`)
+- **Sprint:** Sprint 15 (`v4.5-rc`)
+- **Linked PO Goal:** `v4.5` Supervisor Coaching Hub & Target/Commission Engine ([VISION_AND_ROADMAP.md §11.4, §11.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** [ARCHITECTURE_DECISIONS.md `ADR-011` §3](../04-tech-lead/ARCHITECTURE_DECISIONS.md) (`POST /api/workforce/coaching`, `GET /api/workforce/coaching`, `GET /api/workforce/commissions`, `dbStore.coaching_notes`, `lake_bronze` `'coaching_event'`), `DashboardViewScreen` (`Workforce 360°`)
+- **As a** Branch Supervisor, Regional Manager, Operations Admin, System Owner, or Field Sales Agent, **I want** structured 1:1 supervisor coaching logs with 30-day Coaching Uplift tracking alongside a transparent, tier-based Commission Engine gated by geofence compliance, **so that** underperforming reps receive actionable coaching and monthly incentive payouts are calculated automatically without disputes.
+- **Acceptance Criteria:**
+  1. **1:1 Supervisor Coaching Logs (`POST /api/workforce/coaching` & `GET /api/workforce/coaching`):**
+     - `POST` requires `requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` and enforces branch/team scoping (`supervisor` can only coach reps in their `supervised_agent_ids` / `branch`; `403` otherwise).
+     - Captures `agentId`, `topic`, `observation`, `actionItem`, `dueDate`, and optional `chillerCode` / `status` (`open` | `completed`), persisting to `dbStore.coaching_notes`, appending `'coaching_event'` to `dbStore.lake_bronze`, and incrementing `coachingCount` in `gold_rep_productivity`.
+     - Computes **30-Day Coaching Uplift** (`postCoachingScore - preCoachingBaseline`) in `GET /api/workforce/coaching` and rep scorecards.
+  2. **Automated Commission Tier Engine (`GET /api/workforce/commissions`):**
+     - Requires `requireAuth`; `agent` views only their own commission breakdown (`403` if querying another `agentId`), `supervisor` views their team/branch, and `owner`/`admin`/`regional_manager` view fleet or branch-filtered payouts.
+     - Evaluates configurable attainment brackets (`< 80%`: `0x`, `80–99.9%`: `1.0x`, `100–114.9%`: `1.25x`, `>= 115%`: `1.5x`) modulated by the **Geofence Compliance Gate** (`geofenceCompliancePct >= 85%` required for full multiplier; below-gate reps see an explicit `"Geofence Gate Unmet"` indicator and capped/held payout preview).
+  3. **Coaching Hub & Payout Estimator UI (`DashboardViewScreen`):**
+     - Supervisors see a **1:1 Coaching Hub** panel to log ride-along notes, track overdue action items, and review Coaching Uplift.
+     - Reps and leaders see a **Commission Tier Estimator** card showing current attainment %, active tier multiplier, geofence gate status, and projected monthly payout.
+  4. **Edge Cases, Themes & Arabic RTL:**
+     - Zero target/quota or zero visits resolves safely without `NaN` or division-by-zero; all cards use `AppTokens.of(context)` across Dark, Light, and Outdoor themes with `Directionality.ltr` on attainment %, multipliers, dates, and currency figures in `Locale('ar')`.
+
+---
+
+## Sprint 16 Stories (`v4.5-ga` — Geospatial Heatmaps & Self-Service Data Lake Explorer)
+
+### `[STORY-031]` Geospatial Heatmaps & Self-Service Data Lake Explorer (`v4.5-ga`)
+- **Sprint:** Sprint 16 (`v4.5-ga`)
+- **Linked PO Goal:** `v4.5` Self-Service Data Lake Explorer & Control Tower Geospatial Heatmaps ([VISION_AND_ROADMAP.md §11.4, §11.5](../01-product-owner/VISION_AND_ROADMAP.md), [ADR-010 §2 & ADR-011 §3](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `GET /api/analytics/heatmap?metric=revenue|density|gaps`, `POST /api/datalake/query`, `MapViewScreen` (Heatmap overlay), `DashboardViewScreen` (Data Lake Explorer & Export)
+- **As a** System Owner, Regional Manager, Operations Admin, or Branch Supervisor, **I want** geospatial density/revenue/gap heatmaps on the map and a governed Self-Service Data Lake Explorer over Gold marts with CSV/JSON export, **so that** leaders can pinpoint territory white-space or service gaps visually and slice 360° marts on demand without engineering support.
+- **Acceptance Criteria:**
+  1. **Geospatial Heatmap Aggregation (`GET /api/analytics/heatmap?metric=revenue|density|gaps`):**
+     - Requires `requireAuth` and respects territory isolation (`agent` scoped to own chillers; `supervisor` / branch-scoped `regional_manager` scoped to branch/team; `owner`/`admin` global with optional `?branch=`).
+     - Aggregates valid `silver.master_chillers` coordinates into deterministic `0.01°` (`~1.1 km`) grid cells (`cellId = latBin_lngBin`), returning `centerLat`, `centerLng`, `assetCount`, `totalRevenue`, `gapCount`, and normalized `intensity` (`0..1`). (Upgrades cleanly to PostGIS `ST_HexagonGrid` + Redis 5-min cache per `ADR-002` / `ADR-003`).
+     - `MapViewScreen` provides a **Heatmap Overlay** toggle with `Revenue` | `Density` | `Gaps` metric selector and semantic intensity legend.
+  2. **Self-Service Data Lake Explorer (`POST /api/datalake/query`):**
+     - Requires `requireAuth` + `requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` (`agent` and `technician` receive `403 Forbidden`).
+     - Accepts declarative JSON queries (`{ mart: 'gold_rep_productivity' | 'gold_branch_performance' | 'gold_asset_lifecycle', select: [...], filters: {...}, sortBy, sortDir, limit }`) validated against strict per-mart column allowlists (zero arbitrary JS/SQL evaluation; `400 Bad Request` on invalid mart or disallowed column).
+     - Enforces `supervisor` branch/team predicate injection server-side so supervisors cannot query outside their authorized scope.
+  3. **Export, Themes & Arabic RTL:**
+     - Explorer results support 1-click **CSV / JSON Export** and saved preset views (`GET/POST /api/analytics/views`) for scheduled executive packs.
+     - Heatmap controls and Explorer tables use `AppTokens.of(context)` across Dark, Light, and Outdoor themes, with `Directionality.ltr` on coordinates, counts, percentages, and currency cells in `Locale('ar')`.
+
+---
+
+## Sprint 17 Stories (`v5.0-alpha` — Configurable Approval & Workflow Engine)
+
+### `[STORY-032]` Configurable Approval Workflow Engine & My Approvals Inbox (`v5.0-alpha`)
+- **Sprint:** Sprint 17 (`v5.0-alpha`)
+- **Linked PO Goal:** `v5.0` Configurable Approval & Workflow Engine ([VISION_AND_ROADMAP.md §12.3, §12.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** `workflow_definitions`, `workflow_instances`, `approval_tasks`, `delegation_rules`, `GET/POST /api/workflows/*`, `GET/POST /api/approvals/*`, `DashboardViewScreen` (**My Approvals Inbox** & **Workflow Rules Builder**)
+- **As a** System Owner, Regional Manager / Operations Admin, or Branch Supervisor, **I want** a no-code `If → Then` approval workflow rule builder with SLA countdowns, proxy delegation, and a unified **My Approvals Inbox**, **so that** procurement, cross-branch relocation, and scrap requests route automatically with 100% audit compliance and zero stalled email chains.
+- **Acceptance Criteria:**
+  1. **No-Code `If → Then` Rule Builder (`workflow_definitions`):**
+     - `owner` and `admin` (and branch-scoped `regional_manager`) can create, edit, enable/disable, and reorder routing rules based on **Total Amount** thresholds, **Branch / Region**, **Request Type** (`chiller_procurement`, `cross_branch_relocation`, `scrap_write_off`, `budget_override`), and **Requester Role**.
+     - Supports **Serial** (sequential step-by-step), **Parallel** (all designated approvers required simultaneously), and **FYI** (notify-only) stages.
+  2. **Unified My Approvals Inbox & 1-Click Decisions (`GET /api/approvals/inbox`, `POST /api/approvals/:taskId/decision`):**
+     - Surfaces pending approval tasks scoped strictly to the authenticated approver (or active proxy delegate), showing requester, branch, request type, total amount, ROI/budget context, and rule matched.
+     - Approvers can execute **`Approve`**, **`Reject`** (mandatory reason), or **`Request Info`** (returns to requester without cancelling the workflow) in one click.
+  3. **Business-Hours SLA Timers & Auto-Escalation:**
+     - Each stage enforces configurable SLA thresholds (e.g., `24h` warning reminder → `48h` auto-escalation to next-tier manager or backup group) and displays live countdown badges (`"14h left"`, `"Escalated"`) on inbox cards.
+  4. **Out-of-Office Proxy Delegation (`delegation_rules`) & Self-Approval Guardrail:**
+     - Users can configure date-bounded proxy delegations (`startDate → endDate`, scoped by request category).
+     - Server-side guardrail strictly **blocks a delegate from approving their own submitted requests** (`403 Forbidden`) and stamps all proxy decisions as `"Approved by [Delegate] on behalf of [Approver]"`.
+  5. **Immutable Bronze Audit Trail & Arabic RTL:**
+     - Every submission, rule evaluation, delegation, SLA escalation, comment, and decision appends an immutable `'approval_event'` to `dbStore.lake_bronze` (exportable as a compliance PDF).
+     - Inbox cards, SLA badges, and rule builders use `AppTokens.of(context)` across Dark, Light, and Outdoor themes, with `Directionality.ltr` on amounts, SLA timers, and timestamps in `Locale('ar')`.
+
+---
+
+## Sprint 18 Stories (`v5.0-beta` — Guided Chiller Requisition, 1-Click PO & Serialized Goods Receipt)
+
+### `[STORY-033]` Guided Chiller Requisition, 1-Click PO & Serialized Goods Receipt (`v5.0-beta`)
+- **Sprint:** Sprint 18 (`v5.0-beta`)
+- **Linked PO Goal:** `v5.0` End-to-End Chiller Procurement Pipeline Stages 1–4 ([VISION_AND_ROADMAP.md §12.2, §12.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** `procurement_requisitions`, `purchase_orders`, `goods_receipts`, `asset_passports`, `POST /api/procurement/requisitions`, `POST /api/procurement/orders`, `POST /api/procurement/receipts`, Guided **New Chiller Request Wizard** & **Receive Delivery** flow
+- **As a** Branch Supervisor, Regional Manager / Operations Admin, System Owner, or Maintenance Technician, **I want** a 3-step Guided Chiller Request wizard with live branch budget checks, 1-click Purchase Order generation, and mobile QR/Barcode serialized Goods Receipt, **so that** every new chiller is budget-approved, PO-tracked, and serial-tagged from the moment it arrives at the warehouse.
+- **Acceptance Criteria:**
+  1. **3-Step Guided Requisition Wizard ("New Chiller Request"):**
+     - Accessible to `supervisor`, `regional_manager`, `admin`, and `owner` (branch-scoped for `supervisor` and `regional_manager`).
+     - Walks the requester through 3 plain-English steps: **Step 1: Select Chillers** (model/capacity, quantity `> 0`, target branch) → **Step 2: Justification & Budget** (business rationale, target white-space outlets, and live **Branch Budget Remaining** preview) → **Step 3: Review & Submit**.
+     - Submitting creates a `procurement_requisition` and automatically triggers the `STORY-032` Approval Workflow Engine.
+  2. **1-Click Purchase Order (`POST /api/procurement/orders`):**
+     - Once a requisition reaches `Approved`, `owner`, `admin`, or `regional_manager` can convert it in 1 click into a branded **Purchase Order (PO)** (`PO-YYYY-NNNN`) with vendor details, expected delivery date, and committed CapEx locked against the branch budget.
+     - Supports partial and full vendor fulfillment tracking and printable/exportable PO summary.
+  3. **Serialized Goods Receipt & Asset Passport Minting (`POST /api/procurement/receipts`):**
+     - Receiving a delivery against an open PO enforces **unique QR/Barcode Serial Number scan/entry** and **arrival condition photo** (`arrived_good` | `damaged`) for **every** physical unit before receipt can be posted (`400 Bad Request` on missing/duplicate serials or missing photo).
+     - Posting a valid Goods Receipt automatically mints an immutable **Asset Passport** (`asset_passports`) linking `serialNumber`, `poId`, `unitCost`, `vendorWarrantyMonths`, and initial `warehouse_staged` status, and appends `'procurement_event'` to `dbStore.lake_bronze`.
+  4. **Offline Resilience, Themes & Arabic RTL:**
+     - Mobile Goods Receipt queues safely in the Offline Outbox (`idempotencyKey`) if warehouse signal is weak; all wizard steps and receipt forms use `AppTokens.of(context)` with `>= 44x44` touch targets and `Directionality.ltr` on PO numbers, serial codes, quantities, and currency totals in `Locale('ar')`.
+
+---
+
+## Sprint 19 Stories (`v5.0-ga` — Warehouse-to-Field GPS Deployment, Lifecycle Governance & Zero-Training UX)
+
+### `[STORY-034]` Warehouse-to-Field GPS Deployment & Asset Lifecycle Governance (`v5.0-ga`)
+- **Sprint:** Sprint 19 (`v5.0-ga`)
+- **Linked PO Goal:** `v5.0` End-to-End Chiller Procurement & Asset Lifecycle Stages 5–8 ([VISION_AND_ROADMAP.md §12.2, §12.5](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-011`](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `asset_ledger`, `asset_events` state machine (`procurement -> deployment -> maintenance -> relocation -> disposal`), Warehouse Staging Pool UI, Field Deployment Sheet, Scrap Write-Off Modal
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, Field Sales Rep, or Maintenance Technician, **I want** a live Warehouse Staging Pool, GPS-verified Warehouse-to-Field Deployment, and approval-gated Relocation and Scrap Write-Off workflows, **so that** every chiller maintains an unbroken digital thread from warehouse arrival through field ROI to controlled disposal.
+- **Acceptance Criteria:**
+  1. **Warehouse Staging Pool (`GET /api/assets/staging`):**
+     - Lists all `warehouse_staged` serialized chillers by branch warehouse, model, serial number, PO reference, and **Days-in-Storage** aging badge (highlighting idle stock `> 14 days`).
+  2. **Warehouse-to-Field GPS Deployment (`POST /api/assets/:serial/deploy`):**
+     - `supervisor`, `regional_manager`, `admin`, `owner` (or assigned `agent` / `technician` executing installation) binds a staged chiller to a specific **Outlet GPS (`lat`, `lng`)**, **Customer/Outlet**, and **Assigned Sales Rep**, requiring an **installation photo sign-off**.
+     - Transitions the Asset Passport to `deployed`, creates/updates the live chiller record on `Map View` and `silver.master_chillers`, activates the **CapEx Depreciation Schedule**, and appends an immutable `asset_event` to `dbStore.lake_bronze`.
+  3. **Controlled Relocation & Scrap Write-Off Governance:**
+     - **Store-to-Store Relocation (`POST /api/assets/:serial/relocate`):** Preserves full `SCD Type 2` location history; cross-branch relocations automatically route through the `STORY-032` Approval Workflow Engine before updating branch ownership.
+     - **Photo-Verified Scrap / Write-Off (`POST /api/assets/:serial/dispose`):** Requires `technician` / `supervisor` condition photo evidence and routes through multi-level approval based on remaining **Net Book Value (NBV)** before archiving the Asset Passport to terminal `scrap` / `write_off` state (`409 Conflict` on invalid state transitions).
+  4. **RBAC, Themes & Arabic RTL:**
+     - Strictly enforces branch/territory scoping for `supervisor`, `agent`, and `technician`; all lifecycle timelines and cards use `AppTokens.of(context)` across Dark, Light, and Outdoor themes with `Directionality.ltr` on serials, GPS coordinates, NBV currency, and dates in `Locale('ar')`.
+
+### `[STORY-035]` Zero-Training Descriptive UX (`"?"` KPI Popovers, 5-Step `WorkflowProgressStepper`, `ContextualHintBanner`) (`v5.0-ga`)
+- **Sprint:** Sprint 19 (`v5.0-ga`)
+- **Linked PO Goal:** `v5.0` Guided, Descriptive UX Principles ("Zero-Jargon Enterprise") ([VISION_AND_ROADMAP.md §12.4, §12.5](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Shared UI components (`KpiInfoPopover`, `WorkflowProgressStepper`, `ContextualHintBanner`) across `DashboardViewScreen`, Procurement Wizards, My Approvals Inbox, and Asset Lifecycle views
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, Field Sales Rep, or Maintenance Technician, **I want** plain-English labels, inline `"?"` KPI explainers, a 5-step `"Track Like a Package"` `WorkflowProgressStepper`, and role-aware `ContextualHintBanner` guidance across all screens, **so that** any team member can complete procurement, approval, and field execution tasks in under 60 seconds with zero ERP training.
+- **Acceptance Criteria:**
+  1. **Plain-English `"?"` KPI Popovers (`KpiInfoPopover`):**
+     - Every KPI card, budget-remaining indicator, SLA badge, and decision control renders an accessible `(?)` trigger (`>= 44x44` hit target, keyboard-focusable, `Esc` dismissible).
+     - Opening the popover displays a plain-English definition, calculation formula (where applicable), and *"Why am I seeing this?"* action guidance with zero SAP/Oracle jargon.
+  2. **5-Step `WorkflowProgressStepper` ("Track Like a Package"):**
+     - Renders a visual 5-step progress banner (**1. Requisition → 2. Approval → 3. Purchase Order → 4. Goods Receipt → 5. Field Deployment**) on every procurement and lifecycle detail view.
+     - Displays exact current owner, rule rationale (e.g., *"Waiting on Regional Manager — Total ($6,200) exceeds Branch limit ($5,000)"*), and live SLA countdown (`"14h left"`).
+  3. **Role-Aware `ContextualHintBanner`:**
+     - Displays concise, dismissible/collapsible plain-English next-step hints tailored to the user's active role and current screen state (e.g., *"Scan each chiller's QR serial tag and take an arrival photo to mint its Asset Passport"*).
+  4. **Bilingual EN / عربي RTL & Theme Parity:**
+     - All popovers, stepper connectors, and hint banners mirror cleanly in `Locale('ar')` (`RTL`), preserve `Directionality.ltr` on embedded numeric values/codes, and adapt to Dark, Light, and Outdoor Field Contrast themes (`AppTokens.of(context)`).
+
+---
+
+## Wave 2 Stories (`SPR-22` – `SPR-24` / `v5.3` – `v5.5` — Inventory, Credit & Trade Promotions)
+
+### `[STORY-038]` Smart Inventory, Warehouse Transfer & Spare-Parts Management (`v5.3`)
+- **Sprint:** Sprint 22 (`SPR-22` / `v5.3`)
+- **Linked PO Goal:** `v5.3` Smart Inventory, Warehouse Transfer & Spare-Parts Management ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Multi-Warehouse Stock & Spare-Parts Ledger (`warehouse_stock`, `stock_transfers`, `parts_consumptions`, `cycle_counts`), `/api/inventory/*`, `v5.0` Approval Workflow integration, `lake_bronze` (`'inventory_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Maintenance Technician, **I want** a unified multi-warehouse chiller & spare-parts ledger with guided inter-branch transfers, technician van-stock consumption linked to repair tickets, and cycle-count reconciliation, **so that** field repairs never stall waiting for parts and warehouse stock accuracy stays `>= 99%`.
+- **Acceptance Criteria:**
+  1. **Multi-Warehouse Stock & Staging Ledger (`GET /api/inventory/stock`, `POST /api/inventory/stock`):**
+     - Tracks ready-to-deploy chillers and critical spare parts (compressors, thermostats, fans, LED strips, door gaskets) per branch warehouse with `onHandQty`, `reservedQty`, `minReorderThreshold`, and `unitCost`.
+     - Automatically flags low-stock items (`onHandQty <= minReorderThreshold`) and surfaces replenishment alerts in branch dashboards and the Management by Exception (EBM) feed.
+  2. **Guided Inter-Branch Warehouse Transfers (`POST /api/inventory/transfers`, `POST /api/inventory/transfers/:id/dispatch`, `POST /api/inventory/transfers/:id/receive`):**
+     - Enforces a 3-step transfer pipeline: **1. Request** (source warehouse, destination warehouse, serial numbers or part SKUs & quantities) → **2. Dispatch** (serial/qty scan confirmation; decrements source stock and marks `in_transit`) → **3. Destination Goods Receipt** (confirms received serials/quantities, increments destination stock, and flags any quantity or damage discrepancy).
+     - Tracks in-transit aging (highlighting delayed transfers) and routes cross-branch transfers exceeding policy thresholds through the `STORY-032` Approval Workflow Engine.
+  3. **Technician Van Stock & Repair Parts Consumption (`POST /api/inventory/consume`):**
+     - Technicians allocate spare parts from branch warehouse or assigned van stock directly to an open Maintenance SLA Ticket (`ticketId` / `chillerCode`) during repair resolution.
+     - Automatically decrements stock, updates the chiller's cumulative maintenance **TCO** (`tcoMaintenanceCost`), and triggers low-stock reorder alerts when thresholds are crossed.
+  4. **Cycle Count & Shrinkage Reconciliation (`POST /api/inventory/cycle-counts`):**
+     - Supports mobile QR/barcode cycle-count submissions comparing physical vs. system quantities; variances outside tolerance automatically create an approval task in the `STORY-032` Workflow Engine before posting stock adjustments.
+     - Every stock receipt, transfer, consumption, and cycle-count adjustment appends an immutable `'inventory_event'` to `dbStore.lake_bronze` and persists via `saveDbStore`.
+  5. **RBAC, Offline Resilience, Themes & Arabic RTL:**
+     - `owner`, `admin`, and `regional_manager` manage global/regional warehouses; `supervisor` and `technician` are strictly scoped to their assigned branch warehouse / van stock; `agent` receives `403 Forbidden` on inventory mutations.
+     - Supports offline queuing (`idempotencyKey`) for technician parts consumption and warehouse receiving; all cards and tables use `AppTokens.of(context)` across Dark, Light, and Outdoor themes with `Directionality.ltr` on SKUs, serial numbers, quantities, and currency costs in `Locale('ar')`.
+
+### `[STORY-039]` Customer Credit Limits, DSO Aging & Field Collections (`v5.4`)
+- **Sprint:** Sprint 23 (`SPR-23` / `v5.4`)
+- **Linked PO Goal:** `v5.4` Customer Credit Limits, DSO Aging & Invoice Collection Engine ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Outlet Credit & DSO Ledger (`customer_credit_profiles`, `credit_invoices`, `field_collections`, `credit_overrides`), `/api/credit/*`, `POST /api/orders` credit-hold check, `Customer360Drawer` Credit & Aging section, `v4.5` EOD Shift Settlement reconciliation, `lake_bronze` (`'collection_event'`, `'credit_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Agent, **I want** per-outlet credit limits with automated Credit-Hold checks, live DSO aging buckets, on-site field collection capture with photo receipts, and approval-gated credit overrides, **so that** working capital is protected, overdue balances are visible at the moment of order capture, and branch DSO drops by `15–20%`.
+- **Acceptance Criteria:**
+  1. **Outlet Credit Profile & Hard/Soft Credit-Hold Enforcement (`GET /api/credit/profiles`, `POST /api/credit/profiles`):**
+     - Stores per-outlet `creditLimit`, `paymentTerms` (`COD` | `Net-15` | `Net-30` | `Net-60`), `outstandingBalance`, `creditStatus` (`good` | `warning` | `credit_hold`), and `holdPolicy` (`soft_warn` | `hard_block`).
+     - During in-visit order capture (`POST /api/orders`), automatically evaluates `outstandingBalance + orderTotal > creditLimit` or overdue `90+ Days` invoices: `hard_block` rejects with `409 Conflict` (`creditHold: true`) unless an active approved override exists; `soft_warn` permits submission with a logged credit-warning flag.
+  2. **DSO Aging Buckets & Overdue Radar (`GET /api/credit/aging`):**
+     - Computes live **`0–30`**, **`31–60`**, **`61–90`**, and **`90+ Days`** aging buckets plus weighted **DSO (Days Sales Outstanding)** by outlet, rep, and branch.
+     - Surfaces the outlet credit utilization bar and aging breakdown inside `Customer360Drawer` and feeds high-risk `61–90` / `90+ Days` accounts into the Management by Exception (EBM) feed.
+  3. **Field Collection & Receipt Capture (`POST /api/credit/collections`, `GET /api/credit/collections`):**
+     - Field Sales Agents and Supervisors log on-site **`cash`**, **`check`**, or **`bank_transfer`** collections (`amount > 0`, `paymentMethod`, `referenceNumber`, optional invoice allocation, and **photo receipt proof**).
+     - Immediately reduces `outstandingBalance` / recalculates `creditStatus`, appends an immutable `'collection_event'` to `dbStore.lake_bronze`, and surfaces total collected cash/checks inside the rep's **EOD Shift Settlement (`STORY-028`)** summary.
+  4. **Approval-Gated Credit Override (`POST /api/credit/overrides`):**
+     - Allows a Field Sales Agent or Branch Supervisor to request a temporary, date-bounded credit-limit extension or one-time hold release with business justification.
+     - Automatically routes into the `STORY-032` Approval Workflow Engine (Finance / `regional_manager` / `owner`) with full DSO aging context, enforcing the self-approval block (`403 Forbidden`).
+  5. **RBAC, Offline Resilience, Themes & Arabic RTL:**
+     - `agent` is strictly scoped to assigned outlets (`403 Forbidden` on unassigned outlets or credit-limit edits); `supervisor` is branch-scoped; `owner`, `admin`, and `regional_manager` manage global/regional credit policies; `technician` receives `403 Forbidden` on credit/collection endpoints.
+     - Field collections queue safely in the Offline Outbox (`idempotencyKey`); all credit bars, aging tables, and collection receipts use `AppTokens.of(context)` across Dark, Light, and Outdoor themes with `Directionality.ltr` on currency amounts, DSO days, and receipt references in `Locale('ar')`.
+
+### `[STORY-040]` Trade Promotions, Rebates & Display Contract Compliance (`v5.5`)
+- **Sprint:** Sprint 24 (`SPR-24` / `v5.5`)
+- **Linked PO Goal:** `v5.5` Trade Promotions, Rebates & Display Contract Compliance ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Trade Promo & Rebate Engine (`trade_promotions`, `rebate_contracts`, `display_audits`, `gold_promo_roi`), `/api/promotions/*`, `POST /api/orders` auto-promo pricing, `FormFillerDialog` / `Customer360Drawer` Display Compliance & Rebate Tracker, `lake_bronze` (`'promo_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Agent, **I want** a configurable trade promotion & scheme builder, contractual volume-rebate attainment tracking, geo-stamped photo display-compliance audits that gate rebate payouts, and a Promo ROI analytics mart, **so that** trade spend delivers measurable incremental lift and rebate payouts are released only for verified in-store execution.
+- **Acceptance Criteria:**
+  1. **Trade Promotion & Scheme Builder (`GET /api/promotions/schemes`, `POST /api/promotions/schemes`):**
+     - `owner`, `admin`, and `regional_manager` can create, edit, and activate/deactivate time-bound schemes (`startDate` → `endDate`) supporting **Percentage / Fixed Discounts**, **Free Goods (`Buy X Get Y`)**, and **Seasonal Bundles**, scoped by `branch`, `channel`, or `outletTier`.
+     - During in-visit order capture (`POST /api/orders`), eligible active promotions are auto-evaluated and applied with an itemized discount / free-goods breakdown (never exceeding configured promo caps).
+  2. **Volume Rebate & Contract Tracker (`GET /api/promotions/contracts`, `POST /api/promotions/contracts`):**
+     - Tracks outlet contractual commitments (e.g., quarterly case or revenue targets tied to chiller placement or tiered rebate percentages) with live **Attainment %**, accrued rebate value, and remaining gap to next tier inside `Customer360Drawer` and branch dashboards.
+  3. **Display & POSM Contract Compliance Audit (`POST /api/promotions/compliance`):**
+     - Structured checklist verifying paid end-caps, cooler branding, planogram adherence, and promotional price tags with mandatory **geo-stamped photo proof** (`<= 100m` geofence verification recorded).
+     - Computes a deterministic `complianceStatus` (`compliant` | `non_compliant`) that **gates rebate payout approval**: submitting a rebate payout claim routes through the `STORY-032` Approval Workflow Engine and blocks automatic release (`409 Conflict` / flagged hold) if verified display compliance is missing or failed.
+  4. **Promo ROI Analytics Mart (`GET /api/promotions/roi`, `gold_promo_roi`):**
+     - Compares baseline vs. incremental sales lift against total trade-promo discounts and rebate accruals by campaign, branch, and outlet segment, surfacing **Promo ROI %** and **Display Compliance Rate %** in Executive BI views.
+     - Appends immutable `'promo_event'` records to `dbStore.lake_bronze` on scheme creation, compliance audit submission, and rebate claim decisions.
+  5. **RBAC, Themes & Arabic RTL:**
+     - `owner`, `admin`, and `regional_manager` manage schemes, contracts, and ROI analytics; `supervisor` reviews branch compliance and rebate attainment; `agent` views eligible promos for assigned outlets and submits on-site display compliance audits; `technician` receives `403 Forbidden` on promotion/rebate endpoints.
+     - All promo badges, attainment progress bars, and compliance checklists use `AppTokens.of(context)` across Dark, Light, and Outdoor themes with `>= 44x44` touch targets and `Directionality.ltr` on discount %, target quantities, dates, and currency amounts in `Locale('ar')`.
+
+
+---
+
+## Wave 1 Stories (Sprints 20–21 / `v5.1`–`v5.2` — AI Copilot & Automated WhatsApp/SMS Approval Bot)
+
+### `[STORY-036]` AI Copilot & Natural-Language Executive Q&A ("Ask Your Data Lake") (`SPR-20` / `v5.1`)
+- **Sprint:** Sprint 20 (`SPR-20` / `v5.1`)
+- **Linked PO Goal:** `v5.1` AI Copilot & Natural-Language Executive Q&A ([VISION_AND_ROADMAP.md §13.2](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** `POST /api/copilot/ask`, `GET /api/copilot/prompts`, `POST /api/copilot/pins`, `DashboardViewScreen` (**"Ask Bassem AI"** slide-over Copilot Drawer)
+- **As a** System Owner, Regional Manager / Operations Admin, or Branch Supervisor, **I want** a conversational **"Ask Bassem AI"** Data Lake Copilot drawer that answers plain-English and Arabic business questions with inline charts, tables, and data-lineage citations, **so that** I can get governed, role-scoped executive and branch insights in under 5 seconds without waiting on manual analyst reports.
+- **Acceptance Criteria:**
+  1. **Conversational Lakehouse Copilot Drawer (`"Ask Bassem AI"`):**
+     - Accessible from `DashboardViewScreen` via a persistent **"Ask Bassem AI"** trigger button (`>= 44x44` hit target), opening a slide-over drawer on desktop (`>= 768px`) and a full-height modal bottom sheet on mobile (`< 768px`).
+     - Supports plain-English and Arabic (`EN` / `عربي`) natural-language questions (e.g., *"Which Cairo branches dropped >15% MoM on chiller ROI?"*, *"Show top 10 overdue maintenance tickets this week"*, *"Who are my top 5 reps by strike rate?"*).
+     - Displays curated, role-specific **Prompt Starter Chips** and allows pinning recurring Q&A cards to a **Saved Executive Briefings** list.
+  2. **Governed Read-Only Semantic Query Planner & Strict RBAC (`POST /api/copilot/ask`):**
+     - Requires `requireAuth` + `requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` (`agent` and `technician` receive `403 Forbidden`).
+     - Translates user questions into a deterministic, read-only semantic query plan over governed Gold/Silver marts (`gold_rep_productivity`, `gold_branch_performance`, `gold_asset_lifecycle`, `silver.master_chillers`, `service_tickets`, `approval_requests`) using strict column and metric allowlists—**zero raw SQL execution, zero arbitrary JS eval, and prompt-injection resistance** (rejects/neutralizes attempts to override RBAC scope or leak unauthorized tables).
+     - Enforces mandatory server-side branch/team predicate injection for `supervisor` and branch-scoped `regional_manager` personas so cross-branch data leakage is impossible (`0%` cross-scope exposure).
+  3. **Inline Visual Answers, Data Lineage Citations & 1-Click Drill-Down:**
+     - Every response renders a concise narrative answer paired with structured inline visuals where applicable (KPI callout cards, ranked summary table, or trend/bar visualization).
+     - Every response includes mandatory **"Data Lineage & Filters Used"** citation pills displaying the exact Gold/Silver mart queried, freshness timestamp, and active RBAC/branch filters.
+     - Provides 1-click **"Open in BI Canvas"** (applies matching filters to `CrossFilterPillBar`) and **"Export CSV"** actions directly on the answer card.
+  4. **Performance, Auditability, Themes & Arabic RTL:**
+     - Resolves in `< 5 seconds` (deterministic semantic planner `< 300ms`) and handles ambiguous or out-of-domain prompts gracefully with suggested valid questions rather than `500` errors.
+     - Appends a lightweight `'copilot_query'` audit event (actor, role, matched intent, scope filters, latency) to `dbStore.lake_bronze`.
+     - Drawer, message bubbles, citation pills, and inline tables use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes, with `Directionality.ltr` on chiller codes, percentages, currency totals, and timestamps in `Locale('ar')`.
+
+### `[STORY-037]` Automated WhatsApp / SMS Field Alerts & Signed Approval Bot (`SPR-21` / `v5.2`)
+- **Sprint:** Sprint 21 (`SPR-21` / `v5.2`)
+- **Linked PO Goal:** `v5.2` Automated WhatsApp / SMS Field Alerts & Approval Bot ([VISION_AND_ROADMAP.md §13.2](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** `POST /api/notifications/dispatch`, `GET /api/notifications/logs`, `GET/PUT /api/notifications/preferences`, `POST /api/notifications/broadcast`, `POST /api/notifications/whatsapp/webhook`, Notification Preferences & Broadcast Console (`DashboardViewScreen` / Settings)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, Field Sales Rep, or Maintenance Technician, **I want** automated WhatsApp and SMS field alerts (SLA breaches, re-opened audits, maintenance dispatches, morning briefings) and a 1-tap signed WhatsApp Approval Bot, **so that** urgent field issues are acknowledged in under 15 minutes and mobile approvals complete without constant app polling.
+- **Acceptance Criteria:**
+  1. **Event-Driven WhatsApp Business & SMS Notification Gateway (`POST /api/notifications/dispatch`, `GET /api/notifications/logs`):**
+     - Supports configurable automated triggers for **SLA Breaches (`>24h` / `>48h`)**, **Re-opened Visit Audits**, **Urgent Maintenance Dispatches**, **Morning `"My Day"` Route Summaries**, and **Pending Approval Requests**.
+     - Automatically falls back to **SMS** when WhatsApp delivery fails or times out, recording full delivery receipt status (`queued`, `sent`, `delivered`, `fallback_sms`, `failed`) in `dbStore.notification_logs`.
+  2. **Interactive Signed WhatsApp Approval Bot (`POST /api/notifications/whatsapp/webhook`):**
+     - Delivers structured approval summaries (requester, branch, request type, total amount, SLA deadline) to eligible approvers with **1-tap `Approve` / `Reject` / `Request Info`** actions backed by short-lived, single-use **HMAC-SHA256 signed action tokens** bound to `(approvalId, approverUserId, stageIndex, nonce, expiresAt)`.
+     - Webhook endpoint verifies HMAC signature using timing-safe comparison (`crypto.timingSafeEqual`), rejects expired/replayed/tampered tokens (`401`/`403`/`409`), and enforces the exact `STORY-032` **self-approval prohibition (`403 Forbidden`)** and active proxy delegation checks.
+     - Every WhatsApp bot decision advances/finalizes the linked approval request and appends an immutable `'workflow_event'` (`channel: 'whatsapp_bot'`) to `dbStore.lake_bronze`.
+  3. **Escalation, Quiet-Hours Governance & Role Preferences (`GET/PUT /api/notifications/preferences`):**
+     - Every authenticated user can manage their channel preferences (`whatsapp`, `sms`, `in_app`) and **Quiet-Hours / Business-Hours** delivery window.
+     - Non-critical notifications (e.g., morning briefings, FYI updates) are deferred until business hours resume, while critical **SLA Breach** and **Scrap/Emergency** escalations bypass quiet hours according to governance policy.
+  4. **Targeted Branch/Team Broadcast Announcements (`POST /api/notifications/broadcast`):**
+     - `owner`, `admin`, and `regional_manager` (branch-scoped when assigned) can send targeted WhatsApp/SMS announcements (e.g., urgent price change or promo launch) filtered by `branch` and/or `role`, tracking recipient delivery and read-acknowledgment counts (`agent`, `technician`, and `supervisor` cannot send fleet-wide broadcasts -> `403 Forbidden`).
+  5. **Security, Privacy, Themes & Arabic RTL:**
+     - Recipient phone numbers are masked in non-owner delivery logs, and webhook secrets/tokens are never exposed in API responses or logs.
+     - Notification Preferences, Delivery Logs, and Broadcast UI components use `AppTokens.of(context)` across Dark, Light, and Outdoor themes (`>= 44x44` touch targets), and WhatsApp/SMS message templates support bilingual `EN` and `عربي` (`RTL`) with `Directionality.ltr` on amounts, phone numbers, chiller codes, and SLA timers.
+
+---
+
+## Wave 3 Stories (`SPR-25` – `SPR-27` / `v5.6` – `v5.8` — Predictive Churn, Live IoT Telemetry & Multi-Country Localization)
+
+### `[STORY-041]` Predictive Churn & Outlet Retention Playbooks (`SPR-25` / `v5.6`)
+- **Sprint:** Sprint 25 (`SPR-25` / `v5.6`)
+- **Linked PO Goal:** `v5.6` Predictive Churn & Outlet Retention Playbooks ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Churn Risk Scoring Engine & Retention Playbooks (`churn_scores`, `retention_playbooks`, `gold_churn_retention`), `/api/retention/*` (`GET /api/retention/scores`, `POST /api/retention/playbooks`, `PATCH /api/retention/playbooks/:id`, `GET /api/retention/summary`), `Customer360Drawer` Churn Risk & Drivers card, `DashboardViewScreen` Win-Back & Save-Rate Dashboard, `lake_bronze` (`'retention_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Agent, **I want** automated outlet churn-risk scoring with explainable risk drivers, 1-click guided retention playbooks, and a Win-Back & Save-Rate dashboard, **so that** field teams intervene proactively before at-risk outlets stop ordering or switch to competitors (targeting a `25%` churn reduction and `>= 40%` win-back rate).
+- **Acceptance Criteria:**
+  1. **Outlet Churn Risk Scoring Engine (`GET /api/retention/scores`):**
+     - Computes deterministic/statistical churn risk scores (`0–100`) and risk tiers (`Low`, `Watchlist`, `High Risk`) over governed Gold & Silver Lakehouse signals: order frequency drop, declining YTD sales trajectory, rising OOS or competitor shelf-purity breaches, unresolved maintenance SLA tickets, and overdue DSO aging (`61–90` / `90+ Days`).
+     - Supports filtering by `branch`, `riskTier`, and `agentId`, resolving in `< 200ms` with graceful handling of missing or sparse historical signals (zero `NaN` scores).
+  2. **Explainable Risk Driver Chips:**
+     - Every `High Risk` and `Watchlist` outlet surfaces plain-English (and Arabic) reason chips (e.g., *"No order in 28 days"*, *"Chiller purity fell to 62%"*, *"2 open maintenance tickets"*, *"DSO > 60 days"*) inside `Customer360Drawer` and the Management by Exception (EBM) feed, ensuring full transparency into why an outlet is flagged.
+  3. **1-Click Automated Retention Playbooks (`POST /api/retention/playbooks`, `PATCH /api/retention/playbooks/:id`):**
+     - Enables `owner`, `admin`, `regional_manager`, and `supervisor` to launch guided retention workflows with 1 click—automatically injecting a priority retention stop into the assigned rep's `"My Day"` route, optionally dispatching a Technician tune-up ticket (`STORY-016`), or attaching a targeted win-back promotion (`STORY-040`).
+     - Tracks playbook lifecycle (`open` → `in_progress` → `saved` | `churned`) with outcome notes and appends immutable `'retention_event'` records to `dbStore.lake_bronze` (persisted via `saveDbStore`).
+  4. **Win-Back & Save-Rate Dashboard (`GET /api/retention/summary`):**
+     - Displays active `High Risk` / `Watchlist` counts, saved outlets, save-rate `%`, retained monthly revenue, and playbook effectiveness ranked by branch and supervisor, with 1-click drill-down to `Customer360Drawer`.
+  5. **RBAC, Themes & Arabic RTL:**
+     - `owner`, `admin`, and `regional_manager` view and manage global/regional churn scores and playbooks; `supervisor` is strictly branch/team-scoped; `agent` views churn risk chips and executes assigned retention stops on their own assigned outlets (`403 Forbidden` on unassigned outlets or cross-branch playbooks); `technician` receives `403 Forbidden` on commercial churn endpoints (seeing only linked maintenance tune-up tickets).
+     - All risk pills, driver chips, and save-rate cards use `AppTokens.of(context)` across Dark, Light, and Outdoor themes (`>= 44x44` touch targets) with `Directionality.ltr` on scores, day counts, percentages, and currency amounts in `Locale('ar')`.
+
+### `[STORY-042]` Live Fleet Telemetry & IoT Chiller Temperature / Door-Open Alerts (`SPR-26` / `v5.7`)
+- **Sprint:** Sprint 26 (`SPR-26` / `v5.7`)
+- **Linked PO Goal:** `v5.7` Live Fleet Telemetry & IoT Chiller Temperature / Door-Open Alerts ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** IoT Telemetry Pipeline (`iot_telemetry`, `iot_alerts`, `gold_iot_health`), `POST /api/iot/telemetry` (HMAC/API-key authenticated MQTT/Webhook ingest), `GET /api/iot/chillers/:chillerCode/telemetry`, `GET /api/iot/alerts`, `POST /api/iot/alerts/:id/acknowledge`, `MapViewScreen` Live Telemetry Overlay, `Customer360Drawer` 24h/7d Telemetry Charts, `lake_bronze` (`'iot_telemetry_event'`, `'iot_alert_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, Maintenance Technician, or Field Sales Agent, **I want** live IoT chiller telemetry ingestion (cabinet temperature, compressor power/voltage, door-open frequency, GPS heartbeat), automated cold-chain and tamper alerts, and door-open vs. sales velocity correlation, **so that** cooling failures are detected `60%` faster, spoilage drops by `30%`, and unplugged or unauthorized relocated chillers are flagged immediately.
+- **Acceptance Criteria:**
+  1. **IoT Telemetry Ingestion Pipeline (`POST /api/iot/telemetry`):**
+     - Accepts authenticated MQTT bridge / HTTP webhook payloads (`chillerCode`, `deviceId`, `tempC`, `compressorOn`, `voltageV`, `doorOpenCount`, `lat`, `lng`, `recordedAt`), validates sensor bounds (`400 Bad Request` on malformed payloads; `401`/`403` on missing or invalid HMAC signature / gateway key verified via `crypto.timingSafeEqual`), updates latest chiller telemetry state + time-series buffer, and appends `'iot_telemetry_event'` to `dbStore.lake_bronze`.
+  2. **Real-Time Cold-Chain, Power & Geofence Tamper Alerts (`GET /api/iot/alerts`, `POST /api/iot/alerts/:id/acknowledge`):**
+     - Evaluates configurable alert thresholds on ingest: sustained high temperature (`tempC > 8°C` for `> 45 min`), sustained power/voltage loss, offline heartbeat timeout, or unexpected GPS movement outside the outlet's registered geofence (`> 150m`).
+     - Automatically triggers WhatsApp/SMS/in-app notifications (`STORY-037`), auto-creates or links a Maintenance SLA Ticket (`STORY-016`) for cooling/power faults, appends `'iot_alert_event'` to `dbStore.lake_bronze`, and surfaces active breaches in the Management by Exception (EBM) feed.
+  3. **Live Telemetry Map Overlay & Customer 360 Charts (`GET /api/iot/chillers/:chillerCode/telemetry`):**
+     - Adds a **`Telemetry`** pin mode on `MapViewScreen` displaying color-coded temperature/online health badges (`Optimal 2–6°C` emerald, `Warning 6–8°C` amber, `Breach > 8°C / Power Loss` red, `Offline` slate).
+     - Renders `24h` and `7d` cabinet temperature and door-open activity charts inside `Customer360Drawer` / Asset Passport with threshold reference lines.
+  4. **Door-Open vs. Sales Velocity Correlation:**
+     - Correlates door-open counts against recent order/invoice velocity to flag **High Footfall / Low Sales** outlets (stockout or competitor leakage alert for Field Sales Reps) and **Zero Door-Opens / Unplugged "Ghost" Chillers** (feeding directly into the Predictive Relocation Watchlist).
+  5. **RBAC, Security, Themes & Arabic RTL:**
+     - Gateway/webhook secrets are never exposed in API responses or logs; `owner`, `admin`, and `regional_manager` view fleet/regional telemetry and configure alert thresholds; `supervisor` and `technician` are branch-scoped (`technician` can acknowledge and resolve linked cooling/power alerts); `agent` has read-only telemetry visibility for assigned outlets (`403 Forbidden` on unassigned chillers or threshold mutations).
+     - All telemetry charts, map badges, and alert cards use `AppTokens.of(context)` across Dark, Light, and Outdoor themes (`>= 44x44` touch targets) with `Directionality.ltr` on temperatures (`°C`), voltages (`V`), coordinates, and timestamps in `Locale('ar')`.
+
+### `[STORY-043]` Multi-Country / Multi-Currency & Full Arabic Localization Pack (`SPR-27` / `v5.8`)
+- **Sprint:** Sprint 27 (`SPR-27` / `v5.8`)
+- **Linked PO Goal:** `v5.8` Multi-Country / Multi-Currency & Full Arabic Localization Pack ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Multi-Currency & Country Profile Engine (`country_profiles`, `fx_rates`, `localization_bundles`), `/api/localization/*` (`GET/POST /api/localization/countries`, `GET/PUT /api/localization/fx-rates`, `GET /api/localization/convert`), Executive Base-Currency Consolidation Switcher (`DashboardViewScreen`), Country → Region → Branch → Sub-District Hierarchy, 100% Arabic (`عربي`) RTL Localization Pack & Arabic-Font Executive PDF Export
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, Field Sales Agent, or Maintenance Technician operating across MENA and international markets, **I want** native multi-currency ledgers with dated FX consolidation, per-country tax/VAT and workweek SLA profiles, and 100% Arabic (`عربي`) RTL localization across every screen, chart, Copilot response, WhatsApp template, and PDF export, **so that** new country subsidiaries can onboard in under 1 day with zero language or currency friction.
+- **Acceptance Criteria:**
+  1. **Multi-Currency Ledger & Dated FX Consolidation (`GET/PUT /api/localization/fx-rates`, `GET /api/localization/convert`):**
+     - Stores outlet, order, credit, rebate, procurement, and ROI transactions in local currency (`EGP`, `SAR`, `AED`, `KWD`, `USD`, etc.) alongside dated FX rate tables (`effectiveDate`, `fromCurrency`, `toCurrency`, `rate`).
+     - Provides an executive **Reporting Currency Switcher** on `DashboardViewScreen` and Executive BI views to consolidate multi-country revenue, DSO, CapEx, and ROI into a selected base reporting currency using deterministic dated rates without mutating underlying local-currency records.
+  2. **Country Tax/VAT, Fiscal & Workweek SLA Profiles (`GET/POST /api/localization/countries`):**
+     - Configures per-country `countryCode`, `currencyCode`, `vatRatePct`, `workweekDays` (e.g., `Sun–Thu` for MENA vs. `Mon–Fri` for Europe/Americas, automatically governing Business-Hours SLA clocks in `STORY-016` and `STORY-032`), phone country code, and locale-aware number/date formatting.
+  3. **Country → Region → Branch → Sub-District Hierarchy:**
+     - Extends master-data rollups, cross-filtering, and executive benchmarking to support **Country → Region → Branch → Sub-District** drill-down while preserving 100% backward compatibility for single-country datasets.
+  4. **100% Arabic (`عربي`) Full RTL Localization Pack:**
+     - Completes full bilingual `EN` / `عربي` coverage across every module—including Executive BI charts, Approval & Procurement Wizards, Data Lake Explorer, AI Copilot (`"Ask Bassem AI"`) answers, WhatsApp/SMS templates, Inventory/Credit/Promotions, Churn Playbooks, IoT Telemetry cards, and **Arabic-font executive/audit PDF exports**.
+     - Enforces automatic directional mirroring (`EdgeInsetsDirectional`, `AlignmentDirectional`) while locking `Directionality.ltr` on chiller codes, SKUs, serial numbers, GPS coordinates, phone numbers, and numeric KPIs/currency amounts.
+  5. **RBAC, Auditability & Themes:**
+     - `owner` and `admin` manage country profiles and FX rate tables (`regional_manager`, `supervisor`, `agent`, and `technician` have read access scoped to their assigned country/branch and receive `403 Forbidden` on FX or country-profile mutations).
+     - All FX and country-profile mutations append `'localization_event'` to `dbStore.lake_bronze` and persist via `saveDbStore`. All currency switchers, country selectors, and localized badges use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets).
+
+---
+
+## Wave 4 Stories (`SPR-28` – `SPR-29` / `v5.9` – `v6.0` — Self-Service Report Designer, PostGIS Multi-Tenant SaaS & Enterprise SSO)
+
+### `[STORY-044]` Self-Service Report Designer & Scheduled Executive PDF Packs (`SPR-28` / `v5.9`)
+- **Sprint:** Sprint 28 (`SPR-28` / `v5.9`)
+- **Linked PO Goal:** `v5.9` Self-Service Report Designer & Scheduled Executive PDF Packs ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Custom Report Template Builder & Scheduled Pack Engine (`report_templates`, `report_schedules`, `report_runs`), `/api/reports/*` (`GET/POST/DELETE /api/reports/templates`, `POST /api/reports/templates/:id/preview`, `POST /api/reports/templates/:id/export`, `GET/POST/DELETE /api/reports/schedules`, `POST /api/reports/schedules/:id/run`), `DashboardViewScreen` (**Report Designer & Scheduled Packs** workspace), `lake_bronze` (`'report_template_event'`, `'report_schedule_event'`, `'report_delivery_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, or Branch Supervisor, **I want** a self-service report template builder over governed Gold/Silver Data Lakehouse marts with custom calculated KPI formulas, XSS-safe printable HTML/PDF executive packs, CSV/JSON exports, and automated daily/weekly delivery schedules, **so that** leadership eliminates manual PowerPoint/Excel board decks (`90%` less prep time) and receives consistent, bilingual executive packs on time.
+- **Acceptance Criteria:**
+  1. **Custom Report Template Builder (`GET/POST/DELETE /api/reports/templates`, `POST /api/reports/templates/:id/preview`):**
+     - Enables creating, saving, cloning, and previewing custom report templates over governed Gold/Silver Lakehouse marts (`gold_branch_performance`, `gold_rep_productivity`, `gold_asset_lifecycle`, `gold_promo_roi`, `gold_churn_retention`, `silver.master_chillers`).
+     - Supports selectable columns (validated against strict per-mart allowlists—zero arbitrary SQL/JS evaluation), dynamic filters (`territory`, `branch`, `country`, `dateRange`), sorting/grouping, and safe **Custom Calculated KPI Formulas** (e.g., `revenue_per_chiller`, `promo_lift_pct`, `visit_conversion_rate`) with optional traffic-light conditional thresholds (`Green` / `Amber` / `Red`).
+  2. **XSS-Safe Printable HTML/PDF Executive Pack & CSV/JSON Export (`POST /api/reports/templates/:id/export`):**
+     - Generates branded, printable **HTML/PDF executive packs** (cover header, summary KPI cards, formatted data tables, lineage timestamp) as well as **CSV** and **JSON** exports.
+     - Strictly HTML-escapes all dynamic template titles, filter values, notes, and cell strings (**zero XSS / script injection**) and supports **bilingual `EN` / `عربي` (`RTL`) headers** with `LTR`-locked numeric KPIs, chiller codes, and dates.
+  3. **Automated Daily/Weekly Executive Pack Scheduling (`GET/POST/DELETE /api/reports/schedules`, `POST /api/reports/schedules/:id/run`):**
+     - Configures recurring delivery schedules (`cadence: 'daily' | 'weekly' | 'monthly'`, `deliveryTime`, `recipients[]`, `channel: 'email' | 'whatsapp' | 'both'`, `format: 'pdf' | 'csv' | 'json'`, `locale: 'en' | 'ar'`).
+     - Supports on-demand test runs (`Run Now`) and logs every template mutation, schedule change, and pack dispatch as an immutable event in `dbStore.lake_bronze` (persisted via `saveDbStore`).
+  4. **Role-Based Access, Scope Enforcement & Sharing Governance:**
+     - Accessible to `owner`, `admin`, `regional_manager`, and `supervisor` (`agent` and `technician` receive `403 Forbidden`).
+     - Enforces mandatory server-side branch/team predicate injection for `supervisor` and branch-scoped `regional_manager` personas on both live previews and scheduled pack executions so cross-branch data leakage is impossible; `Executive Official` shared templates can only be published/deleted by `owner` or `admin`.
+  5. **Themes & Arabic RTL Parity:**
+     - All builder controls, formula chips, schedule cards, and preview tables use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with full Arabic (`RTL`) mirroring and `Directionality.ltr` on formulas, currency amounts, percentages, and timestamps.
+
+### `[STORY-045]` Full PostgreSQL/PostGIS Production Cutover, Multi-Tenant SaaS & Enterprise SSO SAML/OIDC (`SPR-29` / `v6.0`)
+- **Sprint:** Sprint 29 (`SPR-29` / `v6.0`)
+- **Linked PO Goal:** `v6.0` Full PostgreSQL/PostGIS Production Cutover, Multi-Tenant SaaS & Enterprise SSO (SAML/OIDC) ([VISION_AND_ROADMAP.md §13.2, §13.3](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-002`](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** Multi-Tenant SaaS Registry, Enterprise SSO Configurator & PostGIS Cutover Readiness (`saas_tenants`, `sso_providers`, `db_cutover_checks`), `/api/enterprise/*` (`GET/POST/PATCH /api/enterprise/tenants`, `GET/POST/PATCH /api/enterprise/sso/providers`, `POST /api/enterprise/sso/test`, `GET /api/enterprise/db/readiness`, `POST /api/enterprise/db/dry-run`), `DashboardViewScreen` (**Enterprise SaaS, SSO & PostGIS Readiness** Console), `lake_bronze` (`'tenant_event'`, `'sso_config_event'`, `'db_cutover_event'`)
+- **As a** System Owner or Enterprise Operations Admin, **I want** a multi-tenant SaaS organization registry with strict tenant isolation metadata, an Enterprise SSO (SAML 2.0 / OIDC) identity provider configurator with secret masking and SCIM readiness, and a PostgreSQL/PostGIS production cutover readiness dashboard, **so that** Bassem Sales Platform scales across multiple enterprise organizations with strict Row-Level Security (`RLS`), zero-downtime spatial database migration, and 1-click corporate SSO governance.
+- **Acceptance Criteria:**
+  1. **Multi-Tenant SaaS Organization Registry (`GET/POST/PATCH /api/enterprise/tenants`):**
+     - Manages isolated enterprise tenant organizations with mandatory `tenant_id` (unique immutable slug), `name`, `planTier` (`starter` | `growth` | `enterprise`), `status` (`active` | `suspended` | `provisioning`), `defaultCountry`, `defaultCurrency`, custom branding metadata, feature-flag entitlements, and **Row-Level Security (`RLS`) readiness** status.
+     - Validates uniqueness (`409 Conflict` on duplicate `tenant_id`) and enforces strict tenant isolation boundaries so tenant-scoped operations cannot cross tenant partitions.
+  2. **Enterprise SSO Configuration — SAML 2.0 & OIDC (`GET/POST/PATCH /api/enterprise/sso/providers`, `POST /api/enterprise/sso/test`):**
+     - Configures corporate identity providers (`protocol: 'saml2' | 'oidc'`, e.g., Microsoft Entra ID, Okta, Google Workspace) with `tenant_id`, `issuerUrl`, `metadataUrl` / `discoveryUrl`, `clientId` / `entityId`, `clientSecret` / signing certificate, `roleMappings`, MFA enforcement toggle, and **SCIM 2.0 provisioning readiness** status.
+     - **Strict Secret Masking on Read:** API `GET` responses and audit logs **never** return raw `clientSecret`, private keys, or SCIM bearer tokens—returning only masked indicators (e.g., `hasClientSecret: true`, `secretPreview: '••••abcd'`).
+     - Rejects non-HTTPS issuer/metadata URLs in production mode (`400 Bad Request`) and provides a non-destructive metadata/configuration validation endpoint (`POST /api/enterprise/sso/test`).
+  3. **PostgreSQL / PostGIS Production Cutover Readiness Dashboard (`GET /api/enterprise/db/readiness`, `POST /api/enterprise/db/dry-run`):**
+     - Surfaces real-time production cutover telemetry: PostgreSQL + PostGIS schema DDL parity, GiST spatial index readiness (`ST_DWithin` geofencing, heatmaps, lasso queries), **Row-Level Security (`RLS`)** policy verification per table, **HA / Point-in-Time Recovery (PITR)** backup status, connection-pool health, and **zero-downtime dual-write / migration adapter** dry-run checks.
+     - Displays clear pass/warn/fail readiness checklists and record parity counts without exposing raw database connection strings or credentials.
+  4. **Strict `owner` / `admin` Governance & Immutable Audit Trail:**
+     - Strictly restricted to `owner` and `admin` roles (`regional_manager`, `supervisor`, `agent`, and `technician` receive `403 Forbidden`; destructive tenant suspension or cutover activation requires `owner`).
+     - Every tenant creation/update, SSO provider change, and database dry-run appends an immutable `'tenant_event'`, `'sso_config_event'`, or `'db_cutover_event'` to `dbStore.lake_bronze` (persisted via `saveDbStore`) with actor, timestamp, and sanitized metadata.
+  5. **Themes & Arabic RTL Parity:**
+     - Enterprise Tenant Registry, SSO Configurator, and PostGIS Readiness cards use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on `tenant_id` slugs, URLs, protocols, and readiness metrics.
+
+---
+
+## Sprints 30–31 Stories (`SPR-30` – `SPR-31` / `v6.1` – `v6.2` — Admin User & Role Assignment + Role Permission Matrix)
+
+### `[STORY-046]` Admin User & Role Management Console (`SPR-30` / `v6.1`)
+- **Sprint:** Sprint 30 (`SPR-30` / `v6.1`)
+- **Linked PO Goal:** `v6.1` Admin-Controlled User Directory, 5-Tier Role Assignment & Territory Scoping ([VISION_AND_ROADMAP.md](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Admin User & Role Management Console (`/api/users`, `/api/users/:id`, `/api/users/:id/reset-password`, `/api/users/:id/status`), `SalesAgentsScreen` / Admin User & Role Console, `lake_bronze` (`'user_admin_event'`)
+- **As a** System Owner or Regional Manager / Operations Admin, **I want** a centralized Admin User & Role Management Console to create accounts, assign any of the 5 hierarchy roles, scope branches and supervised sales reps, reset passwords, and soft-deactivate accounts with strict privilege-escalation guardrails, **so that** access provisioning is 100% admin-controlled, auditable, and aligned with real-world territory hierarchies.
+- **Acceptance Criteria:**
+  1. **Admin-Controlled User Creation & 5-Tier Role Selection (`POST /api/users`, `PUT/PATCH /api/users/:id`):**
+     - Enables `owner` and `admin` / `regional_manager` to create, view, search, filter, and edit user accounts across all 5 platform tiers: **`owner`** (System Owner), **`admin` / `regional_manager`** (Regional Manager / Admin), **`supervisor`** (Branch Supervisor), **`agent`** (Field Sales Rep), and **`technician`** (Maintenance Technician).
+     - Validates unique email/username (`409 Conflict` on duplicates) and enforces strong initial password rules (minimum 8 characters with uppercase, lowercase, digit, and special character; hashed with PBKDF2 SHA-512 + unique per-user salt).
+  2. **Branch & Supervised-Rep Territory Assignment:**
+     - Allows assigning a **`branch` / `area`** scope for `regional_manager`, `supervisor`, `agent`, and `technician` accounts, and selecting explicit **`team_agent_ids` (supervised reps)** for `supervisor` accounts so territory isolation and audit review queues populate automatically.
+  3. **Admin Password Reset & Soft-Deactivation (`POST /api/users/:id/reset-password`, `PATCH /api/users/:id/status`):**
+     - Admins/Owners can reset a user's password on demand (enforcing password complexity and immediately invalidating legacy credentials).
+     - Supports **soft-deactivation** (`status: 'active' | 'inactive'`), blocking deactivated users from authenticating (`403 Forbidden` on login and active session checks) while preserving 100% of historical visits, orders, chillers, and audit attribution (no destructive hard-delete).
+  4. **Strict Privilege-Escalation Protection:**
+     - **Non-owners cannot create, edit, promote to, reset the password of, or deactivate an `owner` account** (`403 Forbidden` enforced server-side and reflected in UI role pickers by hiding/disabling the `owner` option for non-owners).
+     - Prevents an admin from self-escalating their own role or deactivating the last active `owner` account (`409 Conflict` / `403 Forbidden`).
+     - `supervisor`, `agent`, and `technician` roles receive `403 Forbidden` on user-management mutations.
+  5. **Immutable Bronze Audit Logging, Themes & Arabic RTL Parity:**
+     - Every user creation, role change, branch/team reassignment, password reset, and soft-deactivation/reactivation appends an immutable `'user_admin_event'` (actor, target user ID, changed fields—never raw passwords—and timestamp) to `dbStore.lake_bronze` and persists via `saveDbStore`.
+     - All directory cards, role badges, scope pickers, and confirmation dialogs use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on emails, usernames, phone numbers, and timestamps.
+
+### `[STORY-047]` Configurable Role & Permission Matrix (`SPR-31` / `v6.2`)
+- **Sprint:** Sprint 31 (`SPR-31` / `v6.2`)
+- **Linked PO Goal:** `v6.2` Dynamic Role × Module × Action Governance & Policy Matrix ([VISION_AND_ROADMAP.md](../01-product-owner/VISION_AND_ROADMAP.md))
+- **UI/UX & Architecture Spec:** Role & Permission Matrix Engine (`role_permissions`), `GET /api/permissions/matrix`, `PUT /api/permissions/matrix`, `POST /api/permissions/matrix/reset`, `GET /api/auth/me` (resolved `permissions` payload), Admin Permission Matrix UI, `lake_bronze` (`'permission_matrix_event'`)
+- **As a** System Owner or Regional Manager / Operations Admin, **I want** an interactive Role × Module × Action permission matrix persisted to cloud storage and returned on `/api/auth/me` with an immutable `owner` safety guardrail and 1-click reset-to-default policy, **so that** operational capabilities can be tailored to company governance without code deployments while guaranteeing owners can never be locked out.
+- **Acceptance Criteria:**
+  1. **Interactive Role × Module × Action Permission Matrix (`GET/PUT /api/permissions/matrix`):**
+     - Displays and persists granular boolean toggles across every configurable role (`owner`, `admin` / `regional_manager`, `supervisor`, `agent`, `technician`) × platform module (e.g., Dashboard/BI, Map & Routing, Master Uploads, Data Table, Territory Assignment, Visit Audits, Forms Manager, Maintenance/IoT, Procurement & Approvals, Inventory, Credit & Collections, Promotions, Reports, User & Permission Admin) × 6 standard actions: **`view`**, **`create`**, **`edit`**, **`approve`**, **`delete`**, and **`export`**.
+     - Validates role keys, module keys, and action keys against strict server-side allowlists (`400 Bad Request` on unknown keys or non-boolean values).
+  2. **Cloud Storage Persistence & `/api/auth/me` Hydration:**
+     - Saves all matrix updates durably via `saveDbStore` (cloud storage / Vercel Blob) so policy changes survive cold starts and serverless restarts.
+     - `GET /api/auth/me` includes the authenticated user's resolved `permissions` object for their active role so the Flutter frontend dynamically adapts visible tabs, action buttons, and export controls immediately after refresh/login, while backend routes continue enforcing authoritative server-side checks.
+  3. **Immutable `owner` Safety Guardrail:**
+     - The `owner` role is permanently locked to full `true` permissions across all modules and actions; any API attempt to revoke or modify `owner` permissions is rejected server-side (`403 Forbidden` / `400 Bad Request`), and `owner` checkboxes render locked/read-only in the UI with a clear safety tooltip so administrators can never lock themselves out.
+     - Only `owner` and `admin` / `regional_manager` can view/update the matrix (`supervisor`, `agent`, and `technician` receive `403 Forbidden` on matrix mutation endpoints).
+  4. **Reset-to-Default Policy (`POST /api/permissions/matrix/reset`):**
+     - Provides a confirmation-gated **Reset to Defaults** action that restores the baseline factory permission matrix for all non-owner roles (while preserving immutable `owner` full access) and persists immediately via `saveDbStore`.
+  5. **Immutable Bronze Audit Trail, Themes & Arabic RTL Parity:**
+     - Every matrix update and reset-to-default appends an immutable `'permission_matrix_event'` (actor, role, module/action diff or `'reset_to_defaults'`, timestamp) to `dbStore.lake_bronze`.
+     - Matrix grid, sticky role/module headers, toggle switches, and locked `owner` badges use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on role/module keys and timestamps.
+
+---
+
+## Wave A Stories (`SPR-32` – `SPR-33` / `v6.3` – `v6.4` — Governed SKU Catalog, Locked Channel Pricing, Hard Credit-Hold & Invoice-Level Collections)
+
+### `[STORY-048]` Governed SKU Master, Channel Price Lists, Multi-SKU Order Cart & Hard Credit-Hold Gate (`SPR-32` / `v6.3`)
+- **Sprint:** Sprint 32 (`SPR-32` / `v6.3`)
+- **Linked PO Goal:** `v6.3` Governed SKU Master, Channel Price Lists, Multi-SKU Order & Active FOC/Promo Engine, Hard Credit-Hold Enforcement ([VISION_AND_ROADMAP.md §15.2](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-014`](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `dbStore.sku_master`, `dbStore.channel_price_lists`, `/api/catalog/*` (`GET/POST/PATCH /api/catalog/skus`, `GET/POST/PATCH /api/catalog/price-lists`, `POST /api/catalog/price-quote`), hardened `POST /api/orders` (server-authoritative pricing, active FOC/promo evaluation, `409 CREDIT_HOLD_BLOCKED`, single-use `price_override` & `credit_hold_release` approval tokens), Catalog & Price Lists Management UI, Multi-SKU Order Cart (`Customer360Drawer` / Visit Flow), `lake_bronze` (`'catalog_event'`, `'order_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Rep, **I want** a governed SKU Master with multi-UOM conversions, effective-dated Channel Price Lists, a fast Multi-SKU Order Cart with automatic FOC/promo evaluation, and a server-enforced Hard Credit-Hold gate with approval-based overrides, **so that** every commercial order maintains 100% price-list integrity, deterministic VAT and promotion math, and real-time working-capital protection with zero unauthorized price tampering.
+- **Acceptance Criteria:**
+  1. **Governed SKU Master & Multi-UOM Conversions (`GET/POST/PATCH /api/catalog/skus`):**
+     - Manages centralized product master records (`skuCode`, EN `name`, AR `nameAr`, `brand`, `category`, `barcode`, `baseUom`, `uomConversions: { piece, pack, case }`, `unitCost`, `baseListPrice`, `vatRatePct`, `shelfLifeDays`, `isMsl`, `isActive`).
+     - Enforces unique `skuCode` (`409 Conflict` on duplicates) and validates positive UOM conversion factors (`400 Bad Request` on unknown/inactive SKU, invalid UOM, or `qty <= 0`).
+     - Mutations are restricted to `owner`, `admin`, and `regional_manager` (`supervisor`, `agent`, and `technician` receive `403 Forbidden`), while all authenticated users can read active catalog entries.
+  2. **Effective-Dated Channel Price Lists & Price Quote Preview (`GET/POST/PATCH /api/catalog/price-lists`, `POST /api/catalog/price-quote`):**
+     - Configures effective-dated (`effectiveFrom`, `effectiveTo`), priority-ordered price lists per commercial channel (`traditional_trade`, `modern_trade`, `horeca`, `wholesale`, `key_account`, `all`) and `branch`.
+     - Resolves unit prices deterministically in order: active `(channel, branch)` → `(channel, 'ALL')` → `('all', 'ALL')` by highest `priority` (converting UOMs via `uomConversions` when another UOM is listed) → fallback to `round2(sku.baseListPrice * uomConversions[uom])`.
+     - `POST /api/catalog/price-quote` executes a deterministic dry-run returning `{ items[], grossAmount, promoDiscount, netBeforeTax, vatAmount, grandTotal, appliedPromoIds[] }` along with eligible FOC free-goods quantities.
+  3. **Server-Authoritative Multi-SKU Order Cart & Active FOC/Promo Engine (`POST /api/orders`):**
+     - Unconditionally ignores any client-submitted `unitPrice`, `lineTotal`, `discountAmount`, `vatAmount`, or `totalAmount`—recomputing every line server-side from authoritative `sku_master`, `channel_price_lists`, active `dbStore.promotions` (`Buy X Get Y` FOC and volume slab discounts), and SKU `vatRatePct`.
+     - **Controlled Price Override Exception:** Accepts a custom `unitPrice` *only* when the request supplies an `approved`, unexpired, unconsumed `priceOverrideApprovalId` in `dbStore.approval_requests` (`requestType: 'price_override'`, matching `chillerCode`, `skuCode`, and `approvedUnitPrice`); invalid, expired, mismatched, or replayed tokens return `403 Forbidden` (`errorCode: 'PRICE_OVERRIDE_INVALID'`). Valid tokens are consumed atomically (`consumedByOrderId = order.id`).
+  4. **Hard Credit-Hold Gate (`409 CREDIT_HOLD_BLOCKED`) & Single-Use Workflow Release:**
+     - Evaluates outlet `credit_accounts` exposure (`projectedExposure = round2(currentBalance + order.grandTotal)`) before committing orders.
+     - Hard-blocks with HTTP **`409 Conflict`** (`errorCode: 'CREDIT_HOLD_BLOCKED'`) and exact exposure breakdown (`currentBalance`, `creditLimit`, `orderAmount`, `projectedExposure`, `overdue90Plus`, `manualCreditHold`, `creditHoldReason`) whenever `manualCreditHold === true` (including bounced-PDC auto-freeze), `(agingBuckets['90+'] || 0) > 0`, or (`paymentTerms !== 'cash'` and `creditLimit > 0 && projectedExposure > creditLimit`).
+     - Permits a single-use bypass *only* when `creditHoldReleaseId` matches an `approved`, unexpired, unconsumed `dbStore.approval_requests` record (`requestType: 'credit_hold_release'`, matching outlet, `approvedMaxOrderAmount >= order.grandTotal`), atomically stamping `consumedByOrderId = order.id` and appending `'order_event'` (`action: 'credit_hold_bypassed'`) to `dbStore.lake_bronze`.
+  5. **RBAC, Immutable Audit Trail, Themes & Arabic RTL Parity:**
+     - `technician` receives `403 Forbidden` on commercial order creation; `agent` and `supervisor` remain strictly territory/branch-scoped (`403 Forbidden` on unassigned outlets).
+     - All SKU/price-list changes, orders, price overrides, and credit-hold bypasses append immutable events to `dbStore.lake_bronze` and persist via `saveDbStore`.
+     - Catalog Console, Multi-SKU Order Cart, FOC badges, and Credit-Hold banners use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on SKU codes, barcodes, unit prices, VAT %, and currency totals.
+
+### `[STORY-049]` Invoice-Level Cash/Cheque Collections, PDC Bounce Auto-Freeze & Egypt ETA QR Receipts (`SPR-33` / `v6.4`)
+- **Sprint:** Sprint 33 (`SPR-33` / `v6.4`)
+- **Linked PO Goal:** `v6.4` Invoice-Level Cash/Cheque Collections, PDC Bounce Auto-Freeze, Egypt ETA E-Invoice QR Metadata & Mobile Collect UI ([VISION_AND_ROADMAP.md §15.2](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-014`](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `dbStore.invoices` (with `etaInvoiceMeta.tlvBase64Qr`), `GET /api/finance/invoices`, `GET /api/finance/invoices/:id`, invoice-allocated `POST /api/finance/collections`, `PATCH /api/finance/collections/:id/pdc-status`, Mobile Collect UI & Egypt ETA QR Receipt Viewer (`Customer360Drawer` / Finance & Collections workspace), `lake_bronze` (`'invoice_event'`, `'finance_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Rep, **I want** auto-issued immutable invoices with Egypt ETA e-Invoice TLV QR metadata, strict invoice-level Cash/Cheque/PDC field collections, and atomic PDC bounce auto-freeze governance, **so that** every collected pound reconciles against exact open invoices, bounced cheques immediately freeze credit risk, and outlets receive compliant digital/printable tax receipts.
+- **Acceptance Criteria:**
+  1. **Auto-Issued Immutable Invoices & Egypt ETA E-Invoice QR Metadata (`GET /api/finance/invoices`, `GET /api/finance/invoices/:id`):**
+     - Every confirmed order automatically creates an immutable `dbStore.invoices` record (`invoiceNumber: 'INV-YYYYMMDD-XXXX'`, `orderId`, `grossAmount`, `promoDiscount`, `netBeforeTax`, `vatAmount`, `grandTotal`, `paidAmount`, `balanceDue`, `status: 'issued' | 'partially_paid' | 'paid'`, `dueDate`) and updates `credit_accounts.currentBalance` and `agingBuckets['0-30']` for credit orders.
+     - Deterministically generates compliant **Egypt ETA** invoice metadata (`etaUuid`, `taxRegistrationNumber`, `sellerName`, `issuedAtIso`, `grandTotal`, `vatAmount`, and 5-tag **`tlvBase64Qr`** encoding Seller Name, Seller TRN, ISO-8601 Timestamp, Total Incl. VAT, and VAT Amount) rendered as a scannable QR code on digital and printable receipts.
+  2. **Strict Invoice-Level Field Collections (`POST /api/finance/collections`):**
+     - Supports `cash`, `cheque` (PDC), `bank_transfer`, and `mobile_wallet` collections allocated explicitly against one or more open invoices (`allocations: [{ invoiceId, amount }]`), rejecting any allocation exceeding an invoice's `balanceDue` (`400 Bad Request`) so zero unapplied cash is posted.
+     - For immediately settled methods (`cash`, `bank_transfer`, `mobile_wallet`), atomically updates each target invoice's `paidAmount`, `balanceDue`, and `status` (`partially_paid` | `paid`) and decrements `credit_accounts.currentBalance` (FIFO oldest aging bucket `'90+' -> '61-90' -> '31-60' -> '0-30'`).
+  3. **Post-Dated Cheque (PDC) Lifecycle & Bounce Auto-Freeze (`PATCH /api/finance/collections/:id/pdc-status`):**
+     - Collections with `paymentMethod === 'cheque'` mandate `chequeNumber`, `bankName`, and `maturityDate`, record `pdcStatus: 'pending'`, and **do not** reduce `credit_accounts.currentBalance` or `invoices.balanceDue` while pending (incrementing `account.pendingPdcAmount` instead).
+     - `pending -> cleared` (`owner`, `admin`, `regional_manager`): decrements `pendingPdcAmount`, reduces `currentBalance` FIFO across aging buckets, allocates payment to target/oldest open invoices, and stamps `clearedAt`.
+     - `pending -> bounced` (`owner`, `admin`, `regional_manager`): decrements `pendingPdcAmount`, preserves `currentBalance` and invoice `balanceDue`, **atomically auto-freezes the outlet** (`manualCreditHold = true`, `creditHoldReason = 'PDC_BOUNCED'`, increments `bouncedChequeCount`), appends `'finance_event'` (`action: 'pdc_bounced_auto_freeze'`) to `dbStore.lake_bronze`, and surfaces a `'critical'` exception alert for Finance & Branch Supervisors.
+     - Any attempt to transition out of terminal states (`cleared` or `bounced`) returns **`409 Conflict`** (`errorCode: 'PDC_STATE_TERMINAL'`).
+  4. **Mobile Collect UI & Printable/Shareable ETA QR Receipt:**
+     - Inside `Customer360Drawer` and the Visit Flow, reps view aging-sorted open invoices with 1-tap **`Collect Full`** / **`Collect Partial`** allocation, live remaining-balance preview, PDC cheque metadata & photo proof capture, and instant receipt share/print displaying the scannable Egypt ETA QR code.
+  5. **RBAC, Immutable Audit Trail, Themes & Arabic RTL Parity:**
+     - `agent` can view open invoices and record collections strictly for assigned outlets (`403 Forbidden` on unassigned outlets or PDC clearance/bounce transitions); `supervisor` is branch-scoped; `owner`, `admin`, and `regional_manager` manage PDC clearance/bounce transitions; `technician` receives `403 Forbidden`.
+     - All invoice issuances, collections, and PDC state changes append immutable events to `dbStore.lake_bronze` and persist via `saveDbStore`.
+     - Invoice cards, PDC status pills (`Pending` amber, `Cleared` emerald, `Bounced` red), allocation inputs, and ETA QR receipt dialogs use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on invoice numbers, TRN, cheque numbers, dates, and currency amounts.
+
+---
+
+## Wave B Stories (`SPR-34` – `SPR-35` / `v6.5` – `v6.6` — Day 1–6 PJP Beat Plans, True Field KPIs, Quota Commissions, Van Stock, RTV & EOD Settlement)
+
+### `[STORY-050]` Day 1–6 PJP Beat Plans, True Field KPIs, Quota-Based Commissions, Chiller QR Check-In & Accompanied 7-Steps Coaching (`SPR-34` / `v6.5`)
+- **Sprint:** Sprint 34 (`SPR-34` / `v6.5`)
+- **Linked PO Goal:** `v6.5` Day 1–6 PJP Beat Plans, True Field KPIs, Target Cascading, Quota-Based Commissions, Chiller QR Check-In, No-Order Reasons & Accompanied 7-Steps Coaching ([VISION_AND_ROADMAP.md §15.2](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-014` §3](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `dbStore.pjp_beats`, `dbStore.sales_targets`, `dbStore.no_order_logs`, `dbStore.outlet_onboarding_requests`, `/api/pjp/*` (`GET/POST /api/pjp/beats`, `PUT /api/pjp/beats/:id`, `GET /api/pjp/today`, `GET/POST /api/pjp/targets`, `POST/GET /api/pjp/no-order`, `POST/GET /api/pjp/outlets/onboard`), `GET /api/workforce/commissions?period=YYYY-MM`, `POST /api/workforce/coaching` (Accompanied 7-Steps of the Call Scorecard), `backend/services/dataLake.js` (True FMCG KPIs), PJP Beat Plan & Targets UI, Fast No-Order Sheet, New Outlet Onboarding Wizard, `lake_bronze` (`'pjp_event'`, `'no_order_event'`, `'outlet_onboarding_event'`, `'coaching_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Rep, **I want** structured Day 1–6 Permanent Journey Plans (PJP) with Chiller QR Check-In, mandatory No-Order Reason capture, approval-gated New Outlet Onboarding, true FMCG productivity KPIs, quota-based net-revenue commissions, and Accompanied 7-Steps supervisor coaching scorecards, **so that** every rep executes a disciplined daily route, non-buying visits yield actionable market intelligence, incentives reflect true quota attainment, and supervisors coach field execution systematically.
+- **Acceptance Criteria:**
+  1. **Day 1–6 PJP Beat Plans & Today's Sequenced Route (`GET/POST /api/pjp/beats`, `PUT /api/pjp/beats/:id`, `GET /api/pjp/today`):**
+     - Configures weekly, bi-weekly (`biweekly_odd`, `biweekly_even`), and monthly Permanent Journey Plans across `dayOfWeek` (`1..6`, aligned to tenant workweek) with explicit outlet `sequence` (`>= 1`), `chillerCode`, `customerName`, and `isActive` status.
+     - `GET /api/pjp/today` (`?date=YYYY-MM-DD`, `?agentId=`) resolves the rep's active beats matching `dayOfWeek` and ISO week parity, sorts ascending by `sequence`, clearly distinguishes **Planned PJP Calls** from **Ad-Hoc / Off-Route Calls**, and enriches each stop with live `visitStatus` (`pending`, `ordered`, `no_order`, `audited`).
+     - Beat mutations are restricted to `owner`, `admin`, `regional_manager`, and branch-scoped `supervisor` (`agent` and `technician` receive `403 Forbidden` on writes; `agent` reads own beats only).
+  2. **Chiller QR Check-In, Mandatory No-Order Reasons & New Outlet Onboarding (`POST/GET /api/pjp/no-order`, `POST/GET /api/pjp/outlets/onboard`):**
+     - Supports **Chiller QR Check-In** on arrival to verify physical presence and asset serial number alongside the 100m GPS geofence check; any scanned serial mismatch automatically flags an asset-relocation exception for Supervisor review.
+     - A visit closed without a confirmed order requires a structured **`no_order_logs`** entry with a mandatory `reasonCode` (`shop_closed`, `owner_absent`, `sufficient_stock`, `price_objection`, `competitor_promo`, `credit_hold`, `other`), optional notes, and 100m geofence verification (`checkInLat`, `checkInLng`, `checkInDistanceM`, `geofenceVerified`), appending `'no_order_event'` to `dbStore.lake_bronze`.
+     - **New Outlet Onboarding (`POST /api/pjp/outlets/onboard`):** Field reps or supervisors submit new prospects (`outletName`, `channel`, `phone`, `taxNumber`, `lat`, `lng`, `photoUrl`, `requestedCreditLimit`), creating an `outlet_onboarding_requests` record linked to an `approval_requests` workflow (`requestType: 'outlet_onboarding'`). Upon approval, the system automatically provisions the outlet in `dbStore.chillers`, initializes `dbStore.credit_accounts`, and optionally appends a `pjp_beats` entry.
+  3. **True FMCG Field KPIs (`backend/services/dataLake.js`, `GET /api/productivity/360`):**
+     - Deterministically computes and exposes across rep, supervisor, and branch rollups:
+       - **Beat Adherence / Coverage %:** `P > 0 ? round2((V_planned / P) * 100) : null`
+       - **Eco-Calls (Productive Calls):** distinct outlets with `>= 1` confirmed order (`grandTotal > 0`)
+       - **Strike Rate %:** `V > 0 ? round2((E / V) * 100) : 0` (where `V` is distinct outlets visited across `form_responses`, `orders`, and `no_order_logs`)
+       - **Drop Size (Value & Cases):** `O > 0 ? round2(sum(order.netBeforeTax) / O) : 0` and `O > 0 ? round2(sum(order.totalCases) / O) : 0`
+       - **LPPC (Lines Per Productive Call):** `O > 0 ? round2(L / O) : 0`
+  4. **Top-Down Sales Targets & Quota-Based Commissions (`GET/POST /api/pjp/targets`, `GET /api/workforce/commissions?period=YYYY-MM`):**
+     - Supports cascading monthly `sales_targets` (`period: 'YYYY-MM'`, `agentId`, `branch`, `revenueTarget`, `volumeTargetCases`, `ecoCallsTarget`, `strikeRateTargetPct`, `baseCommissionEgp`, `skuTargets[]`).
+     - Commission calculation looks up the exact `(agentId, period)` target row—**never fabricating a target** (if absent, returns `hasTarget: false, attainmentPct: null, projectedPayoutEgp: 0`).
+     - Computes `attainmentPct = round2((actualNetRevenue / revenueTarget) * 100)` strictly on **net invoiced revenue** (excluding cancelled orders and deducting RTV credit notes), applies tiered multipliers (`< 80%: 0.0x`, `80–99.9%: 1.0x`, `100–114.9%: 1.25x`, `>= 115%: 1.5x`), enforces the `geofenceCompliancePct >= 85%` compliance gate (`gatePassed: false` applies `0.5x` holdback), and deducts `bouncedPdcPenalty` for unresolved bounced PDCs in the period.
+  5. **Accompanied 7-Steps of the Call Coaching, RBAC & RTL Parity (`POST /api/workforce/coaching`):**
+     - Enables `supervisor`, `regional_manager`, `admin`, and `owner` to log structured accompanied ride-along scorecards grading all **7 FMCG Call Steps** (`1. Pre-Call Prep`, `2. Greeting & Relationship`, `3. Stock & Chiller Audit`, `4. Presentation & Pitch`, `5. Objection Handling`, `6. Order & Collection Close`, `7. Merchandising & Next-Call Plan`) with coaching notes, follow-up actions, and historical trend tracking per rep (persisted in `dbStore.coaching_notes` + `lake_bronze`).
+     - `technician` receives `403 Forbidden` on PJP, targets, commissions, and commercial coaching endpoints. All PJP beat cards, No-Order sheets, target gauges, and 7-Steps coaching scorecards use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on chiller codes, dates, coordinates, currency amounts, and KPI percentages.
+
+### `[STORY-051]` Finished-Goods Van Stock Load-Out, Live Deduction, Returns/Expired RTV Credit Notes & EOD Cash/Stock Settlement (`SPR-35` / `v6.6`)
+- **Sprint:** Sprint 35 (`SPR-35` / `v6.6`)
+- **Linked PO Goal:** `v6.6` Finished-Goods Van Stock Load-Out, Live Deduction, Returns/Expired (RTV Credit Notes) & EOD Cash/Stock Settlement ([VISION_AND_ROADMAP.md §15.2](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-014` §4](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `dbStore.van_loadouts`, `dbStore.van_stock`, `dbStore.sales_returns`, `dbStore.eod_settlements`, `/api/van-sales/*` (`POST/GET /api/van-sales/loadouts`, `GET /api/van-sales/stock`, `POST/GET /api/van-sales/returns`, `POST/GET /api/van-sales/eod-settlement`, `PATCH /api/van-sales/eod-settlement/:id/verify`), hardened `POST /api/orders` (`orderType: 'van_sale'`, `409 INSUFFICIENT_VAN_STOCK`), Van Stock & Load-Out Console, RTV Returns Capture UI, EOD Cash & Stock Settlement Screen, `lake_bronze` (`'van_sales_event'`, `'return_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, Branch Supervisor, or Field Sales Rep, **I want** morning finished-goods van load-outs with dual sign-off, atomic FEFO-guided live van-stock deduction on every van sale, segregated Good vs. Bad/Expired RTV returns with automatic Credit Notes, and mandatory End-of-Day (EOD) stock and cash reconciliation, **so that** Direct-Store-Delivery (DSD) vans achieve near-100% inventory and cash accountability with zero negative-stock invoices and zero re-sale of damaged or expired goods.
+- **Acceptance Criteria:**
+  1. **Morning Finished-Goods Van Load-Out & Dual Sign-Off (`POST/GET /api/van-sales/loadouts`, `GET /api/van-sales/stock`):**
+     - Issues morning finished-goods stock (`skuCode`, `uom`, `qtyLoaded`, `basePiecesLoaded`, `batchNo`, `expiryDate`) from the branch warehouse to a rep's `vehicleCode` and live `dbStore.van_stock` ledger (`status: 'issued' | 'active' | 'settled'`), confirmed with dual digital sign-off (Warehouse Keeper / Supervisor + Field Sales Rep).
+     - Maintains a per-`(agentId, skuCode)` live ledger (`openingPieces`, `loadedPieces`, `soldPieces`, `rtvGoodPieces`, `rtvBadPieces`, `closingPieces`) enforcing the strict conservation invariant `closingPieces === openingPieces + loadedPieces - soldPieces + rtvGoodPieces`.
+  2. **Atomic Live Van-Stock Deduction & Zero-Negative-Stock Gate (`POST /api/orders` with `orderType: 'van_sale'`):**
+     - Before committing any van-sale order, verifies `van_stock.closingPieces >= requestedBasePieces` for every line item (FEFO-guided by earliest `expiryDate`).
+     - If any SKU has insufficient stock, atomically rejects the entire order with HTTP **`409 Conflict`** (`errorCode: 'INSUFFICIENT_VAN_STOCK'`) returning `{ skuCode, availablePieces, requestedPieces }` so zero negative-stock invoices can ever be posted. On commit, increments `soldPieces` and recomputes `closingPieces`.
+  3. **Segregated Good vs. Bad/Expired Returns & Automatic RTV Credit Notes (`POST/GET /api/van-sales/returns`):**
+     - Captures outlet returns with `returnNumber` (`RTV-YYYYMMDD-XXXX`), linked `invoiceId` / `orderId`, `stockType` (`'good' | 'bad'`), `reasonCode` (`expired`, `damaged_transit`, `near_expiry`, `customer_refusal`, `quality_defect`), batch/expiry metadata, and photo proof for damaged/expired items, resolving unit prices strictly server-side from the original invoice or `channel_price_lists`.
+     - **Strict Quarantine Invariant:** `'good'` returns increment `van_stock.rtvGoodPieces` and re-enter sellable `closingPieces`; `'bad'` (damaged/expired) returns increment `van_stock.rtvBadPieces` **only** and NEVER re-enter sellable `closingPieces`.
+     - Automatically issues a formal **Credit Note** (`CN-YYYYMMDD-XXXX`), deducts `creditNoteAmount` from `credit_accounts.currentBalance` (floored at `0`), updates linked `invoice.creditNoteApplied` and `balanceDue`, and records `arDeducted: true`.
+  4. **Mandatory EOD Cash & Stock Settlement & Discrepancy Lock (`POST/GET /api/van-sales/eod-settlement`, `PATCH /api/van-sales/eod-settlement/:id/verify`):**
+     - Reconciles per-SKU `expectedClosingPieces` (`van_stock.closingPieces`) against `physicalCountPieces` (`variancePieces`, `varianceValueEgp`) AND compares today's expected cash and PDC cheque collections (`cashExpected`, `chequeExpected`) against `cashDeposited`, `chequeHandedOver`, and `bankDepositRef` (`cashVarianceEgp`, `totalVarianceEgp`).
+     - Any non-zero stock variance (`variancePieces !== 0`) or cash variance (`Math.abs(cashVarianceEgp) > 1`) automatically sets `status: 'discrepancy_flagged'`, appends `'van_sales_event'` (`action: 'eod_discrepancy'`) to `dbStore.lake_bronze`, surfaces a `'high'` exception alert in `analyticsEngine`, and locks shift closure until a `supervisor`, `regional_manager`, `admin`, or `owner` reviews and verifies via `PATCH /api/van-sales/eod-settlement/:id/verify`.
+  5. **RBAC, Immutable Audit Trail, Themes & Arabic RTL Parity:**
+     - `agent` can view own van stock, submit returns for assigned outlets, and submit own EOD settlement (`403 Forbidden` on issuing load-outs or self-verifying EOD settlements); `supervisor` is branch-scoped for load-outs and EOD verification; `owner`, `admin`, and `regional_manager` have full operational oversight; `technician` receives `403 Forbidden`.
+     - All load-outs, van-stock deductions, RTV credit notes, EOD settlements, and verifications append immutable events to `dbStore.lake_bronze` and persist via `saveDbStore`.
+     - Van Load-Out tables, live Van Stock cards, Good/Bad RTV badges, Credit Note receipts, and EOD variance banners use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on SKU codes, batch numbers, expiry dates, RTV/CN numbers, quantities, and currency variances.
+
+---
+
+## Wave C Stories (`SPR-36` – `SPR-37` / `v6.7` – `v7.0` — Gross-to-Net Waterfall, Distribution KPIs, Real CapEx NBV, Full Offline Sales Sync & Supervisor 3-Tab Cockpit)
+
+### `[STORY-052]` Gross-to-Net Waterfall, Distribution KPIs (ND%/WD%/MSL), Real Incremental Promo ROI, Chiller CapEx NBV/Contract Retrieval & Daily Exception Approvals (`SPR-36` / `v6.7`)
+- **Sprint:** Sprint 36 (`SPR-36` / `v6.7`)
+- **Linked PO Goal:** `v6.7` Gross-to-Net (GTN) Waterfall, Distribution KPIs (`ND%`, `WD%`, `MSL`), Real Incremental Promo ROI, Real Chiller CapEx NBV/Contract Retrieval & Daily Exception Approvals ([VISION_AND_ROADMAP.md §15.2](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-014` §5](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `GET /api/analytics/gross-to-net`, `backend/services/analyticsEngine.js` (GTN Waterfall, Distribution KPIs, Chiller 60-Month NBV & Contract Breach Detection), `backend/routes/promotions.js` (Real Attributed Promo ROI), `backend/routes/integrations.js` (GL-ready AR/COGS/Depreciation Journals), `backend/routes/reports.js`, Daily Exception Approvals Center (`dbStore.approval_requests`), GTN & Distribution NRM Dashboard UI, `lake_bronze` (`'approval_event'`, `'chiller_retrieval_event'`, `'gl_export_event'`)
+- **As a** System Owner, Regional Manager / Operations Admin, or Branch Supervisor, **I want** a real ledger-driven Gross-to-Net (GTN) margin waterfall, Numeric/Weighted Distribution (`ND%`/`WD%`) and Must-Stock List (`MSL`) KPIs, true incremental Promotion ROI, 60-month straight-line Chiller CapEx NBV with placement-contract retrieval governance, and a unified Daily Exception Approvals Center, **so that** commercial leadership manages net revenue, trade spend, CapEx asset productivity, and daily operational exceptions using 100% verified financial and transactional data with zero fabricated ratios.
+- **Acceptance Criteria:**
+  1. **Zero Fabricated Numbers Invariant & Gross-to-Net (GTN) Margin Waterfall (`GET /api/analytics/gross-to-net`):**
+     - Computes the exact 6-step financial bridge strictly from verified transactional and master ledgers, sliceable by `branch`, `channel`, `brand`, and `skuCode`:
+       1. `Gross Sales` = `sum(order.grossAmount)` (server-locked list price)
+       2. `(-) On-Invoice Trade Promos` = `sum(order.promoDiscount)` (strictly traced to `order.appliedPromoIds[]`)
+       3. `(-) RTV / Credit Notes` = `sum(sales_returns.creditNoteAmount)`
+       4. `(=) Net Revenue (Ex-VAT)` = `Gross Sales - Trade Promos - Credit Notes`
+       5. `(-) COGS` = `sum(line.basePieces * sku_master.unitCost)`
+       6. `(=) Gross Margin` = `Net Revenue - COGS` and `grossMarginPct = netRevenue > 0 ? round2((grossMargin / netRevenue) * 100) : null`.
+     - **Strict Data-Honesty Guardrail:** Never invents hardcoded cost ratios, synthetic promo lift percentages, or estimated chiller costs; whenever SKU `unitCost` or chiller `unitCost` inputs are missing, affected margin/NBV metrics return `null` alongside an explicit `dataCompleteness: { missingUnitCostSkus, missingChillerCostCount }` diagnostic.
+  2. **Distribution Execution KPIs (`ND%`, `WD%`, `MSL` Compliance %):**
+     - Deterministically computes and exposes across branch, channel, brand, and SKU rollups:
+       - **Numeric Distribution (`ND%`):** percentage of active universe outlets invoicing a SKU/brand during the selected period.
+       - **Weighted Distribution (`WD%`):** percentage of total category/universe net sales volume represented by outlets carrying the SKU.
+       - **Must-Stock List (`MSL`) Compliance %:** percentage of channel-mandated core SKUs (`sku_master.isMsl === true`) invoiced per active outlet.
+  3. **Real Incremental Promotion ROI (`backend/routes/promotions.js`):**
+     - Attributes order revenue and discounts strictly to orders where `order.appliedPromoIds.includes(promo.id)` (zero synthetic multipliers).
+     - Computes `actualSpend = sum(line.promoDiscount for promo.id)`, `attributedNetRevenue`, `attributedCogs`, `attributedGrossMargin = attributedNetRevenue - attributedCogs`, `roiPct = actualSpend > 0 ? round2(((attributedGrossMargin - actualSpend) / actualSpend) * 100) : null`, and `budgetUtilizationPct = promo.budget > 0 ? round2((actualSpend / promo.budget) * 100) : null`, clearly distinguishing margin-accretive vs. margin-dilutive schemes.
+  4. **Real Chiller 60-Month NBV Depreciation, Placement Contract Retrieval & GL Journals (`analyticsEngine.js`, `reports.js`, `integrations.js`):**
+     - Uses actual `chiller.unitCost` (`null` if unset) to compute 60-month straight-line depreciation: `monthlyDepreciation = round2(unitCost / 60)`, `monthsInService = max(0, fullMonthsBetween(deployedAt, now))`, `accumulatedDepreciation = round2(min(unitCost, monthlyDepreciation * monthsInService))`, and `netBookValue = round2(max(0, unitCost - accumulatedDepreciation))`.
+     - Evaluates each chiller's `placementContract: { minMonthlyCases, minMonthlyRevenueEgp, startDate, termMonths }` against trailing 30-day actuals; flags `contractBreach: true`, emits `'chiller_underutilization'` recovery candidates in `analyticsEngine.js` & `reports.js`, enables 1-click routing into the **Chiller Retrieval / Relocation Approval Workflow**, and exports GL-ready AR/COGS/Depreciation journal entries via `integrations.js`.
+  5. **Daily Exception Approvals Center, RBAC, Immutable Audit Trail & RTL Parity:**
+     - Consolidates all high-priority commercial exceptions—**Credit-Limit Overrides**, **High-Value RTV Credit Notes**, **EOD Cash/Stock Variances**, **Off-Route Calls**, and **Chiller Retrievals**—into a unified managerial approval inbox with SLA timers, full financial context, and 1-tap `Approve` / `Reject` actions logged immutably to `dbStore.lake_bronze`.
+     - `owner`, `admin`, and `regional_manager` access full/branch-scoped GTN, Promo ROI, CapEx NBV, GL exports, and exception approvals; `supervisor` is branch-scoped for Distribution KPIs and eligible branch exceptions; `agent` and `technician` receive `403 Forbidden` on executive GTN/CapEx/GL endpoints. All waterfall charts, KPI badges, NBV tables, and approval cards use `AppTokens.of(context)` across Dark, Light, and Outdoor Field Contrast themes (`>= 44x44` touch targets) with Arabic (`RTL`) layout parity and `Directionality.ltr` on SKU codes, chiller codes, currency values, and percentages.
+
+### `[STORY-053]` Full Offline Sales Sync (`order`, `return`, `collection`, `no_order`), 100% Arabic Street UX & Supervisor 3-Tab Cockpit (`SPR-37` / `v7.0`)
+- **Sprint:** Sprint 37 (`SPR-37` / `v7.0`)
+- **Linked PO Goal:** `v7.0` Full Offline Sales Sync (`order`, `return`, `collection`, `no_order`), 100% Arabic Street UX, Supervisor 3-Tab Cockpit & Living User Guide Update ([VISION_AND_ROADMAP.md §15.2](../01-product-owner/VISION_AND_ROADMAP.md), [ARCHITECTURE_DECISIONS.md `ADR-014` §6](../04-tech-lead/ARCHITECTURE_DECISIONS.md))
+- **UI/UX & Architecture Spec:** `backend/routes/sync.js`, `backend/services/syncOperations.js`, extended `POST /api/sync/batch` (`'form_response'`, `'condition'`, `'order'`, `'return'`, `'collection'`, `'no_order'`), `dbStore.idempotency_keys` (24h TTL per `userId`), extended `GET /api/sync/pull?since=<iso>`, Flutter Offline Sales Outbox (`IndexedDB`/local store), 100% Arabic Street Localization (`عربي ميداني`), Supervisor 3-Tab Command Cockpit, Living User Guide (`docs/USER_GUIDE.md` & `docs/USER_GUIDE.pdf`), `lake_bronze` (`'sync_batch_event'`)
+- **As a** Field Sales Rep, Branch Supervisor, Regional Manager / Operations Admin, or System Owner, **I want** full offline-first synchronization across orders, returns, collections, and no-order logs with strict idempotency and item-level conflict handling, authentic 100% Arabic street-sales UX, a high-velocity 3-tab Supervisor Command Cockpit, and a complete Living User Guide, **so that** field teams execute zero-signal routes with zero data loss or duplicate postings, navigate effortlessly in natural Arabic, and supervisors clear daily exceptions and coaching sign-offs in under 3 taps.
+- **Acceptance Criteria:**
+  1. **Extended Offline Sales Sync Batch (`POST /api/sync/batch` via `backend/services/syncOperations.js`):**
+     - Expands `operations[].type` beyond `'form_response'` and `'condition'` to process all 4 field commercial transaction types through shared server-authoritative domain services:
+       - `'order'` → `processOrderCreation(dbStore, req.user, payload)` (enforcing locked server pricing, `409 CREDIT_HOLD_BLOCKED`, single-use `credit_hold_release` / `price_override` tokens, `409 INSUFFICIENT_VAN_STOCK`, and auto-invoice + Egypt ETA QR).
+       - `'return'` → `processSalesReturn(dbStore, req.user, payload)` (Good/Bad van-stock quarantine routing + automatic RTV Credit Note AR deduction).
+       - `'collection'` → `processPaymentCollection(dbStore, req.user, payload)` (invoice-allocated immediate AR deduction for cash/transfer/wallet; cheques enter `pdcStatus: 'pending'`).
+       - `'no_order'` → `processNoOrderLog(dbStore, req.user, payload)` (mandatory `reasonCode` + 100m geofence validation).
+  2. **Strict Idempotency, Partial-Success Isolation & Extended Delta Pull (`GET /api/sync/pull?since=<iso>`):**
+     - Every queued operation MUST supply a client UUID `idempotencyKey` persisted per `userId` in `dbStore.idempotency_keys` (24h TTL). Replaying an already-processed key returns `{ status: 'duplicate', statusCode: 200, resourceId }` without double-invoicing, double-deducting van stock, or double-posting AR collections.
+     - Enforces item-level batch isolation: a `409 CREDIT_HOLD_BLOCKED` or `409 INSUFFICIENT_VAN_STOCK` conflict on one operation returns `{ index, type, idempotencyKey, status: 'conflict', statusCode: 409, errorCode, details }` while allowing valid `collection`, `return`, or `no_order` operations in the same batch to commit cleanly.
+     - Client Offline Outbox displays live queue status badges (`Synced`, `Pending`, `Needs Review`) and surfaces actionable conflict resolution cards on reconnect.
+     - `GET /api/sync/pull?since=<iso>` returns role- and territory-scoped commercial delta slices (`skus`, `priceLists`, `pjpBeats`, `vanStock`, `creditLimits`) so reps operate offline with current catalog pricing, daily beat sequence, van stock, and credit exposure.
+  3. **100% Arabic Street UX (`عربي ميداني`) & Field Ergonomics:**
+     - Delivers complete native Egyptian/MENA field localization across all commercial SFA, Van-Sales, Collections, PJP, NRM, and Sync screens using natural street-sales terminology (e.g., `تحصيل فاتورة`, `مرتجع تالف/منتهي الصلاحية`, `جرد العربية`, `خط السير`, `سبب عدم البيع`, `بونص / مجاني`) with zero untranslated English field labels.
+     - Enforces full RTL layout mirroring, `Directionality.ltr` on SKU/chiller codes, invoice/cheque numbers, GPS coordinates, dates, and currency amounts, Outdoor Field Contrast legibility, and 1-handed thumb-zone controls (`>= 44x44` touch targets).
+  4. **Supervisor 3-Tab Command Cockpit:**
+     - Organizes the Branch Supervisor workspace into 3 focused, high-velocity tabs accessible on mobile and web:
+       1. **Live Team & PJP Pulse:** real-time rep GPS coverage, Beat Adherence %, Eco-Calls, Strike Rate %, Drop Size, and LPPC.
+       2. **Daily Exceptions & Approvals:** unified clearance queue for Credit-Limit Overrides, Bounced PDCs, High-Value RTVs, Off-Route Calls, and EOD Cash/Stock Variances (`<3 taps` to inspect and approve/reject).
+       3. **7-Steps Coaching & EOD Sign-Off:** quick launch of Accompanied 7-Steps ride-along scorecards alongside End-of-Day shift and van cash/stock settlement verification.
+  5. **Living User Guide Parity, RBAC & Immutable Audit Trail:**
+     - Updates `docs/USER_GUIDE.md` (and exportable `docs/USER_GUIDE.pdf`) with product-focused documentation and explicit **`Who Uses This:`** role mappings covering GTN Waterfall, Distribution KPIs, Chiller Contract ROI, Offline Sales Sync, Arabic Field UX, and the Supervisor 3-Tab Cockpit—with **zero** sprint, wave, or version tags anywhere in the guide.
+     - Offline sync endpoints strictly enforce the authenticated user's RBAC and territory scope (preventing cross-territory or cross-role offline injection); every sync batch summary and conflict appends an immutable `'sync_batch_event'` to `dbStore.lake_bronze` and persists via `saveDbStore`.
+
+
+
+
+

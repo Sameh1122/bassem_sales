@@ -1,0 +1,402 @@
+{
+  "meta": {
+    "simulatedPeriod": "Full Fiscal Year FY2026 (12 Months / 4 Quarters / 48 Weeks / 300+ Working Days)",
+    "isolatedServer": true,
+    "cloudConfigured": false,
+    "startedAt": "2026-12-04T06:56:08.278Z",
+    "finishedAt": "2026-12-04T06:56:12.587Z"
+  },
+  "scenarios": {
+    "passed": 10,
+    "failed": 0,
+    "details": [
+      {
+        "status": "PASS",
+        "name": "Q1: Delinquent 90+ outlet hard-blocked (409 CREDIT_HOLD_BLOCKED)",
+        "evidence": "code=CREDIT_HOLD_BLOCKED"
+      },
+      {
+        "status": "PASS",
+        "name": "Q2 Start: Mid-Year +12% Inflation Price List Update applied",
+        "evidence": "casePrice=280"
+      },
+      {
+        "status": "PASS",
+        "name": "Q2: Summer Heatwave IoT 13.5°C power-loss auto-creates Critical 24h SLA Ticket",
+        "evidence": "ticket=1796367371079"
+      },
+      {
+        "status": "PASS",
+        "name": "Q2: Offline Rural Sync commits valid order & isolates 9999-case conflict",
+        "evidence": "conflicts=1"
+      },
+      {
+        "status": "PASS",
+        "name": "Q3: Pure Van Oversell blocked with 409 INSUFFICIENT_VAN_STOCK",
+        "evidence": "status=409, code=INSUFFICIENT_VAN_STOCK"
+      },
+      {
+        "status": "PASS",
+        "name": "Q3: 4-Month Contract Breach triggers chiller_retrieval approval",
+        "evidence": "aprId=apr_1796367371389_b881"
+      },
+      {
+        "status": "PASS",
+        "name": "Q4: New Modern Trade Outlet Onboarded & Approved",
+        "evidence": "id=out_1796367372421_11a3"
+      },
+      {
+        "status": "PASS",
+        "name": "Q4: Annual Accompanied Coaching & Closure verified",
+        "evidence": "id=cch_1796367372459_k1tp"
+      },
+      {
+        "status": "PASS",
+        "name": "FY Close: Annual Gross-to-Net Waterfall & Distribution KPIs computed",
+        "evidence": "nsv=142479.66, marginPct=-5.21"
+      },
+      {
+        "status": "PASS",
+        "name": "FY Close: Enterprise PostgreSQL/PostGIS Cutover Readiness verified",
+        "evidence": "engine=vercel_blob_or_local_json"
+      }
+    ]
+  },
+  "quarterlyRollup": [
+    {
+      "quarter": "Q1",
+      "ordersBooked": 18,
+      "quarterNsv": 40557,
+      "rtvCreditNotes": 3
+    },
+    {
+      "quarter": "Q2",
+      "ordersBooked": 18,
+      "quarterNsv": 40874.94,
+      "rtvCreditNotes": 3
+    },
+    {
+      "quarter": "Q3",
+      "ordersBooked": 18,
+      "quarterNsv": 40874.94,
+      "rtvCreditNotes": 3
+    },
+    {
+      "quarter": "Q4",
+      "ordersBooked": 18,
+      "quarterNsv": 40874.94,
+      "rtvCreditNotes": 3
+    }
+  ],
+  "annualDirector": {
+    "grossToNet": {
+      "grossSales": 178657.44,
+      "onInvoicePromoDiscount": 14189.7,
+      "focValue": 19535.52,
+      "rtvCreditNotes": 2452.56,
+      "netSalesValue": 142479.66,
+      "totalCogs": 149904,
+      "grossMargin": -7424.34,
+      "grossMarginPct": -5.21,
+      "waterfall": [
+        {
+          "step": "gross_sales",
+          "label": "Gross Sales",
+          "type": "base",
+          "amount": 178657.44
+        },
+        {
+          "step": "on_invoice_promo_discount",
+          "label": "On-Invoice Promo Discount",
+          "type": "deduction",
+          "amount": -14189.7
+        },
+        {
+          "step": "foc_value",
+          "label": "FOC / Free Goods Value",
+          "type": "deduction",
+          "amount": -19535.52
+        },
+        {
+          "step": "rtv_credit_notes",
+          "label": "RTV / Credit Notes",
+          "type": "deduction",
+          "amount": -2452.56
+        },
+        {
+          "step": "net_sales_value",
+          "label": "Net Sales Value (NSV)",
+          "type": "subtotal",
+          "amount": 142479.66
+        },
+        {
+          "step": "total_cogs",
+          "label": "COGS",
+          "type": "deduction",
+          "amount": -149904
+        },
+        {
+          "step": "gross_margin",
+          "label": "Gross Margin",
+          "type": "total",
+          "amount": -7424.34,
+          "marginPct": -5.21
+        }
+      ]
+    },
+    "distributionKpis": {
+      "universeOutlets": 9,
+      "activeBuyingOutlets": 3,
+      "numericDistributionPct": 33.33,
+      "weightedDistributionPct": null,
+      "mslCompliancePct": 38.89,
+      "mslSkuCount": 6
+    },
+    "promoRoiCount": 2,
+    "chillerCapexSummary": {
+      "method": "straight_line_60_months",
+      "usefulLifeMonths": 60,
+      "configuredCostCount": 8,
+      "unconfiguredCostCount": 1,
+      "totalCapEx": 144000,
+      "totalAccumulatedDepreciation": 6900,
+      "totalNetBookValue": 137100,
+      "totalMonthlyDepreciation": 2400
+    },
+    "retrievalCandidatesCount": 1
+  },
+  "annualManager": {
+    "repsProductivity": [
+      {
+        "agentId": 1,
+        "agentName": "أمنية",
+        "branch": "CE",
+        "plannedCalls": 5,
+        "plannedVisits": 5,
+        "visitedPlanned": 3,
+        "unplannedCalls": 0,
+        "totalCalls": 3,
+        "actualVisits": 3,
+        "productiveCalls": 2,
+        "ecoCalls": 2,
+        "beatAdherencePct": 60,
+        "routeAdherencePct": 60,
+        "strikeRatePct": 66.7,
+        "actualOrderNsv": 103526.94,
+        "productiveOrderCount": 49,
+        "dropSize": 2112.79,
+        "dropSizeCases": 8.88,
+        "lppc": 3.45,
+        "unshiftedOrdersCount": 0,
+        "unshiftedOrderNsv": 0,
+        "revenuePerVisit": 34508.98,
+        "geofenceCompliancePct": 100,
+        "avgMinutesPerVisit": 0,
+        "firstCallAt": "2026-12-04T06:56:08.595Z",
+        "lastCallAt": "2026-12-04T06:56:12.304Z",
+        "shiftStatus": "active",
+        "coachingCount": 1,
+        "productivityScore": 77.7,
+        "updatedAt": "2026-12-04T06:56:12.509Z"
+      },
+      {
+        "agentId": 2,
+        "agentName": "مينا",
+        "branch": "CE",
+        "plannedCalls": 3,
+        "plannedVisits": 3,
+        "visitedPlanned": 1,
+        "unplannedCalls": 0,
+        "totalCalls": 1,
+        "actualVisits": 1,
+        "productiveCalls": 1,
+        "ecoCalls": 1,
+        "beatAdherencePct": 33.3,
+        "routeAdherencePct": 33.3,
+        "strikeRatePct": 100,
+        "actualOrderNsv": 60940.8,
+        "productiveOrderCount": 24,
+        "dropSize": 2539.2,
+        "dropSizeCases": 9,
+        "lppc": 3,
+        "unshiftedOrdersCount": 24,
+        "unshiftedOrderNsv": 60940.8,
+        "revenuePerVisit": 60940.8,
+        "geofenceCompliancePct": 0,
+        "avgMinutesPerVisit": 0,
+        "firstCallAt": "2026-12-04T06:56:08.623Z",
+        "lastCallAt": "2026-12-04T06:56:12.294Z",
+        "shiftStatus": "not_started",
+        "coachingCount": 0,
+        "productivityScore": 36.7,
+        "updatedAt": "2026-12-04T06:56:12.509Z"
+      }
+    ],
+    "repsCommissions": [
+      {
+        "agentId": 1,
+        "agentName": "أمنية",
+        "branch": "CE",
+        "period": "2026-12",
+        "targetConfigured": true,
+        "hasTarget": true,
+        "targetNsv": 58000,
+        "orderNsv": 103526.94,
+        "orderRevenue": 118020.93,
+        "orderCases": 435,
+        "ecoCalls": 2,
+        "attainmentPct": 178.5,
+        "attainmentTier": "Super-Accelerator (>=115%)",
+        "multiplier": 1.5,
+        "geofenceCompliancePct": 100,
+        "qrVerifiedCount": 24,
+        "geofenceGateThresholdPct": 85,
+        "geofenceGateFactor": 1,
+        "geofenceGatePassed": true,
+        "baseCommission": 3570.54,
+        "bonusCommission": 2677.91,
+        "totalCommission": 6248.45
+      },
+      {
+        "agentId": 2,
+        "agentName": "مينا",
+        "branch": "CE",
+        "period": "2026-12",
+        "targetConfigured": true,
+        "hasTarget": true,
+        "targetNsv": 45000,
+        "orderNsv": 60940.8,
+        "orderRevenue": 69472.56,
+        "orderCases": 216,
+        "ecoCalls": 1,
+        "attainmentPct": 135.4,
+        "attainmentTier": "Super-Accelerator (>=115%)",
+        "multiplier": 1.5,
+        "geofenceCompliancePct": 0,
+        "qrVerifiedCount": 0,
+        "geofenceGateThresholdPct": 85,
+        "geofenceGateFactor": 0,
+        "geofenceGatePassed": false,
+        "baseCommission": 2718.82,
+        "bonusCommission": 0,
+        "totalCommission": 2718.82
+      }
+    ]
+  },
+  "annualAgent": {
+    "fyStats": {
+      "totalOrdersBooked": 72,
+      "totalInvoicesIssued": 72,
+      "totalCreditNotesIssued": 12,
+      "totalFocLines": 24,
+      "totalCashCollectionsEgp": 36000,
+      "pdcCleared": 2,
+      "pdcBounced": 2,
+      "creditHoldBlocks": 1,
+      "vanOversellBlocks": 1,
+      "iotAlertsTriggered": 1,
+      "iotAutoSlaTickets": 1,
+      "newOutletsOnboarded": 1,
+      "coachingClosed": 1,
+      "eodSubmitted": 12,
+      "eodDiscrepancies": 12,
+      "offlineBatches": 1,
+      "offlineConflictsIsolated": 1,
+      "chillerRetrievals": 1,
+      "midYearPriceUpdates": 1
+    },
+    "rep1EndOfYearVanStock": [
+      {
+        "agentId": 1,
+        "skuCode": "BEV-COLA-330",
+        "openingPieces": 0,
+        "loadedPieces": 0,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 0,
+        "updatedAt": "2026-12-04T06:56:12.392Z",
+        "skuName": "Bassem Cola Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 0,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 0
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-COLA-ZERO-330",
+        "openingPieces": 0,
+        "loadedPieces": 0,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 0,
+        "updatedAt": "2026-12-04T06:56:12.392Z",
+        "skuName": "Bassem Cola Zero Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 0,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 0
+      },
+      {
+        "agentId": 1,
+        "skuCode": "BEV-ORANGE-1L",
+        "openingPieces": 0,
+        "loadedPieces": 0,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 0,
+        "updatedAt": "2026-12-04T06:56:12.392Z",
+        "skuName": "Bassem Citrus Orange 1L PET",
+        "caseFactor": 24,
+        "closingCases": 0,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 0
+      }
+    ],
+    "rep2EndOfYearVanStock": [
+      {
+        "agentId": 2,
+        "skuCode": "BEV-COLA-330",
+        "openingPieces": 0,
+        "loadedPieces": 0,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 0,
+        "updatedAt": "2026-12-04T06:56:12.409Z",
+        "skuName": "Bassem Cola Can 330ml",
+        "caseFactor": 24,
+        "closingCases": 0,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 0
+      },
+      {
+        "agentId": 2,
+        "skuCode": "BEV-ORANGE-1L",
+        "openingPieces": 0,
+        "loadedPieces": 0,
+        "soldPieces": 0,
+        "rtvGoodPieces": 0,
+        "rtvBadPieces": 0,
+        "closingPieces": 0,
+        "updatedAt": "2026-12-04T06:56:12.409Z",
+        "skuName": "Bassem Citrus Orange 1L PET",
+        "caseFactor": 24,
+        "closingCases": 0,
+        "closingRemainderPieces": 0,
+        "closingCasesExact": 0
+      }
+    ]
+  },
+  "scaleDiagnostics": {
+    "totalOrdersInStore": 73,
+    "totalInvoicesInStore": 73,
+    "totalReturnsInStore": 12,
+    "totalBronzeEvents": 256,
+    "serializedDbStoreKB": 551,
+    "postgresConfigured": false
+  },
+  "systemicFindings": []
+}

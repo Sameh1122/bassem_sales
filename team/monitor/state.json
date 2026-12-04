@@ -1,0 +1,1052 @@
+{
+  "generatedAt": "2026-11-20T10:14:45.619Z",
+  "officeStats": {
+    "total": 9,
+    "working": 3,
+    "recent": 1,
+    "idle": 5
+  },
+  "taskStats": {
+    "inProgress": 3,
+    "queued": 11,
+    "done": 17
+  },
+  "roles": [
+    {
+      "id": "pm",
+      "name": "Nadia",
+      "role": "Project Manager",
+      "room": "Command Hub",
+      "agent": "Main Orchestrator",
+      "shirt": "#06b6d4",
+      "hair": "#1e293b",
+      "skin": "#f1c27d",
+      "artifact": "team/BOARD.md",
+      "watchPrefixes": [
+        "team/BOARD.md",
+        "team/README.md",
+        "team/monitor/"
+      ],
+      "task": null,
+      "presence": "working",
+      "activityText": "Actively working on BOARD.md",
+      "latestFile": {
+        "path": "team/BOARD.md",
+        "size": 10584,
+        "mtime": "2026-11-20T10:14:02.474Z",
+        "mtimeMs": 1795169642474.3657
+      },
+      "ageSeconds": 42,
+      "meta": {
+        "path": "team/BOARD.md",
+        "size": 10584,
+        "mtime": "2026-11-20T10:14:02.474Z",
+        "mtimeMs": 1795169642474.3657
+      }
+    },
+    {
+      "id": "po",
+      "name": "Karim",
+      "role": "Product Owner",
+      "room": "Strategy Room",
+      "agent": "po-agent",
+      "shirt": "#8b5cf6",
+      "hair": "#0f172a",
+      "skin": "#e0ac69",
+      "artifact": "team/01-product-owner/VISION_AND_ROADMAP.md",
+      "watchPrefixes": [
+        "team/01-product-owner/"
+      ],
+      "task": {
+        "file": "team/TASKS/product-owner.md",
+        "title": "Task Dispatch — Product Owner (PO)",
+        "status": "DONE"
+      },
+      "presence": "idle",
+      "activityText": "Coffee / Idle • Last touched VISION_AND_ROADMAP.md",
+      "latestFile": {
+        "path": "team/01-product-owner/VISION_AND_ROADMAP.md",
+        "size": 65122,
+        "mtime": "2026-11-20T09:01:34.956Z",
+        "mtimeMs": 1795165294956.2007
+      },
+      "ageSeconds": 4390,
+      "meta": {
+        "path": "team/01-product-owner/VISION_AND_ROADMAP.md",
+        "size": 65122,
+        "mtime": "2026-11-20T09:01:34.956Z",
+        "mtimeMs": 1795165294956.2007
+      }
+    },
+    {
+      "id": "ba",
+      "name": "Salma",
+      "role": "Business Analyst",
+      "room": "Docs & Stories Studio",
+      "agent": "ba-agent",
+      "shirt": "#ec4899",
+      "hair": "#271c19",
+      "skin": "#f1c27d",
+      "artifact": "docs/USER_GUIDE.md",
+      "watchPrefixes": [
+        "team/02-ba/",
+        "docs/USER_GUIDE",
+        "docs/BRD.md"
+      ],
+      "task": {
+        "file": "team/TASKS/ba.md",
+        "title": "Task Dispatch — Business Analyst (BA)",
+        "status": "DONE"
+      },
+      "presence": "working",
+      "activityText": "Actively working on USER_GUIDE.pdf",
+      "latestFile": {
+        "path": "docs/USER_GUIDE.pdf",
+        "size": 4748869,
+        "mtime": "2026-11-20T10:14:32.523Z",
+        "mtimeMs": 1795169672523.2495
+      },
+      "ageSeconds": 12,
+      "meta": {
+        "path": "docs/USER_GUIDE.md",
+        "size": 78157,
+        "mtime": "2026-11-20T09:22:42.667Z",
+        "mtimeMs": 1795166562666.6868
+      }
+    },
+    {
+      "id": "uiux",
+      "name": "Youssef",
+      "role": "UI/UX Designer",
+      "room": "Design Studio",
+      "agent": "uiux-agent",
+      "shirt": "#f59e0b",
+      "hair": "#1f2937",
+      "skin": "#e0ac69",
+      "artifact": "team/03-ui-ux/DESIGN_NOTES.md",
+      "watchPrefixes": [
+        "team/03-ui-ux/",
+        "frontend/lib/theme/"
+      ],
+      "task": {
+        "file": "team/TASKS/ui-ux.md",
+        "title": "Task Dispatch — UI/UX Designer",
+        "status": "DONE"
+      },
+      "presence": "idle",
+      "activityText": "Coffee / Idle • Last touched DESIGN_NOTES.md",
+      "latestFile": {
+        "path": "team/03-ui-ux/DESIGN_NOTES.md",
+        "size": 120222,
+        "mtime": "2026-11-19T18:33:54.926Z",
+        "mtimeMs": 1795113234925.7166
+      },
+      "ageSeconds": 56450,
+      "meta": {
+        "path": "team/03-ui-ux/DESIGN_NOTES.md",
+        "size": 120222,
+        "mtime": "2026-11-19T18:33:54.926Z",
+        "mtimeMs": 1795113234925.7166
+      }
+    },
+    {
+      "id": "sa",
+      "name": "Tarek",
+      "role": "Solution Architect",
+      "room": "Architecture Room",
+      "agent": "sa-agent",
+      "shirt": "#3b82f6",
+      "hair": "#334155",
+      "skin": "#c68642",
+      "artifact": "team/04-tech-lead/ARCHITECTURE_DECISIONS.md",
+      "watchPrefixes": [
+        "team/04-tech-lead/",
+        "docs/SAD.md"
+      ],
+      "task": null,
+      "presence": "idle",
+      "activityText": "Coffee / Idle • Last touched ARCHITECTURE_DECISIONS.md",
+      "latestFile": {
+        "path": "team/04-tech-lead/ARCHITECTURE_DECISIONS.md",
+        "size": 83439,
+        "mtime": "2026-11-19T21:07:04.025Z",
+        "mtimeMs": 1795122424025.2996
+      },
+      "ageSeconds": 47261,
+      "meta": {
+        "path": "team/04-tech-lead/ARCHITECTURE_DECISIONS.md",
+        "size": 83439,
+        "mtime": "2026-11-19T21:07:04.025Z",
+        "mtimeMs": 1795122424025.2996
+      }
+    },
+    {
+      "id": "dev",
+      "name": "Omar",
+      "role": "Lead Developer",
+      "room": "Engineering Pod",
+      "agent": "dev-agent",
+      "shirt": "#10b981",
+      "hair": "#0f172a",
+      "skin": "#e0ac69",
+      "artifact": "team/05-developers/DEV_LOG.md",
+      "watchPrefixes": [
+        "api/",
+        "frontend/lib/",
+        "team/05-developers/",
+        "scripts/"
+      ],
+      "task": {
+        "file": "team/TASKS/developers.md",
+        "title": "Task Dispatch — Developers (Web Platform)",
+        "status": "PENDING"
+      },
+      "presence": "working",
+      "activityText": "Actively working on finance.js",
+      "latestFile": {
+        "path": "api/routes/finance.js",
+        "size": 21716,
+        "mtime": "2026-11-20T10:12:35.879Z",
+        "mtimeMs": 1795169555879.256
+      },
+      "ageSeconds": 129,
+      "meta": {
+        "path": "team/05-developers/DEV_LOG.md",
+        "size": 61941,
+        "mtime": "2026-11-20T10:01:22.779Z",
+        "mtimeMs": 1795168882778.7515
+      }
+    },
+    {
+      "id": "qa",
+      "name": "Hana",
+      "role": "QA Tester",
+      "room": "Quality Lab",
+      "agent": "qa-tester",
+      "shirt": "#14b8a6",
+      "hair": "#3b2417",
+      "skin": "#f1c27d",
+      "artifact": "team/06-qa/TEST_PLAN.md",
+      "watchPrefixes": [
+        "team/06-qa/",
+        "QA_REPORT.md",
+        "scripts/test_"
+      ],
+      "task": {
+        "file": "team/TASKS/qa-tester.md",
+        "title": "Task Dispatch — QA Tester",
+        "status": "DONE"
+      },
+      "presence": "recent",
+      "activityText": "Just updated TEST_PLAN.md",
+      "latestFile": {
+        "path": "team/06-qa/TEST_PLAN.md",
+        "size": 54529,
+        "mtime": "2026-11-20T10:10:50.190Z",
+        "mtimeMs": 1795169450189.952
+      },
+      "ageSeconds": 235,
+      "meta": {
+        "path": "team/06-qa/TEST_PLAN.md",
+        "size": 54529,
+        "mtime": "2026-11-20T10:10:50.190Z",
+        "mtimeMs": 1795169450189.952
+      }
+    },
+    {
+      "id": "sec",
+      "name": "Rami",
+      "role": "Security / AppSec",
+      "room": "SecOps Desk",
+      "agent": "security-agent",
+      "shirt": "#ef4444",
+      "hair": "#111827",
+      "skin": "#c68642",
+      "artifact": "QA_REPORT.md",
+      "watchPrefixes": [
+        "api/middleware/",
+        "api/utils/security.js",
+        "QA_REPORT.md"
+      ],
+      "task": null,
+      "presence": "idle",
+      "activityText": "Coffee / Idle • Last touched security.js",
+      "latestFile": {
+        "path": "api/utils/security.js",
+        "size": 7547,
+        "mtime": "2026-11-19T15:54:41.471Z",
+        "mtimeMs": 1795103681470.7864
+      },
+      "ageSeconds": 66003,
+      "meta": {
+        "path": "QA_REPORT.md",
+        "size": 10788,
+        "mtime": "2026-11-19T08:54:13.700Z",
+        "mtimeMs": 1795078453700.1584
+      }
+    },
+    {
+      "id": "devops",
+      "name": "Ziad",
+      "role": "DevOps / Release",
+      "room": "Cloud & CI Bay",
+      "agent": "devops-agent",
+      "shirt": "#6366f1",
+      "hair": "#1e293b",
+      "skin": "#e0ac69",
+      "artifact": "team/07-devops/RELEASE_CHECKLIST.md",
+      "watchPrefixes": [
+        "team/07-devops/",
+        ".github/",
+        "vercel.json",
+        "server.js"
+      ],
+      "task": null,
+      "presence": "idle",
+      "activityText": "Coffee / Idle • Last touched RELEASE_CHECKLIST.md",
+      "latestFile": {
+        "path": "team/07-devops/RELEASE_CHECKLIST.md",
+        "size": 2803,
+        "mtime": "2026-11-19T10:39:45.954Z",
+        "mtimeMs": 1795084785954.0076
+      },
+      "ageSeconds": 84899,
+      "meta": {
+        "path": "team/07-devops/RELEASE_CHECKLIST.md",
+        "size": 2803,
+        "mtime": "2026-11-19T10:39:45.954Z",
+        "mtimeMs": 1795084785954.0076
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "LIVE-PM",
+      "scope": "Command Hub",
+      "title": "Nadia — Live Desk Activity",
+      "detail": "Actively working on BOARD.md",
+      "owner": "Nadia (Project Manager)",
+      "roleId": "pm",
+      "priority": "Active",
+      "status": "In Progress"
+    },
+    {
+      "id": "LIVE-BA",
+      "scope": "Docs & Stories Studio",
+      "title": "Salma — Live Desk Activity",
+      "detail": "Actively working on USER_GUIDE.pdf",
+      "owner": "Salma (Business Analyst)",
+      "roleId": "ba",
+      "priority": "Active",
+      "status": "In Progress"
+    },
+    {
+      "id": "LIVE-DEV",
+      "scope": "Engineering Pod",
+      "title": "Omar — Live Desk Activity",
+      "detail": "Actively working on finance.js",
+      "owner": "Omar (Lead Developer)",
+      "roleId": "dev",
+      "priority": "Active",
+      "status": "In Progress"
+    },
+    {
+      "id": "BA-07",
+      "scope": "docs/USER_GUIDE.md",
+      "title": "BA-07: docs/USER_GUIDE.md",
+      "detail": "Capture authenticated User Guide snapshots (`02`–`21`) from live `http://localhost:5000`",
+      "owner": "BA",
+      "roleId": "ba",
+      "priority": "Medium",
+      "status": "Queued"
+    },
+    {
+      "id": "SPR-20",
+      "scope": "v5.1 · AI & Data Lake",
+      "title": "SPR-20: v5.1 · AI & Data Lake",
+      "detail": "AI Copilot & Natural-Language Executive Q&A (\"Ask Your Data Lake\") — RBAC-safe conversational Lakehouse query drawer with inline charts & lineage",
+      "owner": "Tarek (SA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+      "roleId": "dev",
+      "priority": "Critical",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-21",
+      "scope": "v5.2 · Messaging & Ops",
+      "title": "SPR-21: v5.2 · Messaging & Ops",
+      "detail": "Automated WhatsApp / SMS Field Alerts & Approval Bot — SLA nudges, morning briefings & 1-tap signed WhatsApp approvals logged to Bronze audit",
+      "owner": "Omar (Dev), Tarek (SA), Rami (Sec), Hana (QA)",
+      "roleId": "dev",
+      "priority": "Critical",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-22",
+      "scope": "v5.3 · Inventory & Service",
+      "title": "SPR-22: v5.3 · Inventory & Service",
+      "detail": "Smart Inventory, Warehouse Transfer & Spare-Parts Management — multi-warehouse stock, inter-branch transfers, van stock & repair TCO linkage",
+      "owner": "Salma (BA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+      "roleId": "dev",
+      "priority": "High",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-23",
+      "scope": "v5.4 · Finance & Credit",
+      "title": "SPR-23: v5.4 · Finance & Credit",
+      "detail": "Customer Credit Limits, DSO Aging & Invoice Collection Engine — live credit-hold checks, aging buckets, field collections & approval-gated overrides",
+      "owner": "Salma (BA), Tarek (SA), Omar (Dev), Hana (QA)",
+      "roleId": "dev",
+      "priority": "High",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-24",
+      "scope": "v5.5 · Commercial & Promo",
+      "title": "SPR-24: v5.5 · Commercial & Promo",
+      "detail": "Trade Promotions, Rebates & Display Contract Compliance — promo scheme builder, volume rebates, photo-verified POSM compliance & Promo ROI mart",
+      "owner": "Salma (BA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+      "roleId": "dev",
+      "priority": "High",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-25",
+      "scope": "v5.6 · Predictive AI",
+      "title": "SPR-25: v5.6 · Predictive AI",
+      "detail": "Predictive Churn & Outlet Retention Playbooks — ML churn risk scoring, explainable drivers, auto-routed retention playbooks & win-back dashboard",
+      "owner": "Tarek (SA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+      "roleId": "dev",
+      "priority": "High",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-26",
+      "scope": "v5.7 · IoT & Fleet",
+      "title": "SPR-26: v5.7 · IoT & Fleet",
+      "detail": "Live Fleet Telemetry & IoT Chiller Temperature / Door-Open Alerts — MQTT/webhook telemetry ingestion, cold-chain anomaly alerts & live map overlay",
+      "owner": "Tarek (SA), Omar (Dev), Ziad (DevOps), Hana (QA)",
+      "roleId": "dev",
+      "priority": "Medium",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-27",
+      "scope": "v5.8 · Global & L10n",
+      "title": "SPR-27: v5.8 · Global & L10n",
+      "detail": "Multi-Country / Multi-Currency & Full Arabic Localization Pack — FX consolidation, country VAT/workweek profiles & 100% Arabic RTL across all modules",
+      "owner": "Salma (BA), Youssef (UI/UX), Omar (Dev), Hana (QA)",
+      "roleId": "dev",
+      "priority": "High",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-28",
+      "scope": "v5.9 · Executive BI",
+      "title": "SPR-28: v5.9 · Executive BI",
+      "detail": "Self-Service Report Designer & Scheduled Executive PDF Packs — drag-and-drop Gold mart builder, custom formulas & scheduled branded PDF/XLSX packs",
+      "owner": "Youssef (UI/UX), Omar (Dev), Hana (QA)",
+      "roleId": "dev",
+      "priority": "Medium",
+      "status": "Done"
+    },
+    {
+      "id": "SPR-29",
+      "scope": "v6.0 · Enterprise SaaS",
+      "title": "SPR-29: v6.0 · Enterprise SaaS",
+      "detail": "Full PostgreSQL/PostGIS Production Cutover, Multi-Tenant SaaS & Enterprise SSO (SAML/OIDC) — RLS tenant isolation, SCIM, HA/PITR & load certification",
+      "owner": "Tarek (SA), Ziad (DevOps), Rami (Sec), Omar (Dev), Hana (QA)",
+      "roleId": "dev",
+      "priority": "Critical",
+      "status": "Done"
+    },
+    {
+      "id": "Wave",
+      "title": "Wave 4 — Sprints 28–29 (`v5.9`–`v6.0` — Self-Service Report Designer, Multi-Tenant SaaS, Enterprise SSO & PostgreSQL/PostGIS Readiness)",
+      "detail": "Implemented `/api/reports/*` ([reports.js](../api/routes/reports.js) w/ XSS escape & CSV formula neutralization), `/api/enterprise/*` ([enterprise.js](../api/routes/enterprise.js) w/ SSO secret masking) & [dbAdapter.js](../api/services/dbAdapter.js), Dashboard cards, `docs/USER_GUIDE.md` §12 (`27/27` isolated assertions), **Final QA Sign-Off (`68/68` Pass)**, and **Security Hardening (`0` Critical / `0` High)**.",
+      "owner": "Karim (PO)",
+      "roleId": "po",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Wave",
+      "title": "Wave 3 — Sprints 25–27 (`v5.6`–`v5.8` — Predictive Churn, Live IoT Telemetry & Multi-Country/Arabic L10n)",
+      "detail": "Implemented `/api/insights/churn-risk`, `/api/insights/retention-playbooks` ([insights.js](../api/routes/insights.js)), `/api/iot/*` ([iot.js](../api/routes/iot.js) w/ auto-SLA cold-chain tickets), `/api/localization/*` ([localization.js](../api/routes/localization.js)), `app_strings.dart`, Currency/Churn/IoT Dashboard cards & `docs/USER_GUIDE.md` §11 (`17/17` isolated assertions).",
+      "owner": "Full Team (Omar, Hana, Salma)",
+      "roleId": "pm",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Wave",
+      "title": "Wave 2 — Sprints 22–24 (`v5.3`–`v5.5` — Smart Inventory, Credit/DSO Collections & Trade Promotions)",
+      "detail": "Implemented `/api/inventory/*` ([inventory.js](../api/routes/inventory.js)), `/api/finance/*` ([finance.js](../api/routes/finance.js)), `/api/promotions/*` ([promotions.js](../api/routes/promotions.js)), plus Dashboard cards & `docs/USER_GUIDE.md` §10 (`18/18` isolated assertions).",
+      "owner": "Full Team (Omar, Hana, Salma)",
+      "roleId": "pm",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Wave",
+      "title": "Wave 1 — Sprints 20–21 (`v5.1`–`v5.2` — AI Copilot \"Ask Your Data Lake\" & Automated WhatsApp/SMS Approval Bot)",
+      "detail": "Implemented `POST /api/copilot/ask` ([copilot.js](../api/routes/copilot.js)), `/api/messaging/*` ([messaging.js](../api/routes/messaging.js) w/ HMAC-SHA256 signed 1-tap approvals & self-approval block), Dashboard AI Copilot drawer & WhatsApp Nudge actions (`15/15` isolated assertions).",
+      "owner": "Tarek (SA) / Omar (Dev)",
+      "roleId": "sa",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Sprints",
+      "title": "Sprints 17–19 (`v5.0` — Approval Workflow Engine, Asset Procurement Lifecycle & Zero-Training Descriptive UX)",
+      "detail": "Implemented `/api/workflows/*` ([workflows.js](../api/routes/workflows.js)), `/api/procurement/*` ([procurement.js](../api/routes/procurement.js)), `HeroKpiCard` `\"?\"` popovers, `WorkflowProgressStepper`, `ContextualHintBanner`, and 3-Step Guided Procurement Wizard ([dashboard_widgets.dart](../frontend/lib/widgets/dashboard_widgets.dart), [dashboard_view.dart](../frontend/lib/views/dashboard_view.dart)) + clean product-focused [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md) & [../docs/USER_GUIDE.pdf](../docs/USER_GUIDE.pdf) (zero sprint labels, `Who Uses This:` per feature).",
+      "owner": "Full Team (Omar, Hana, Salma)",
+      "roleId": "uiux",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Sprints",
+      "title": "Sprints 13–16 (`v4.5-ga` — Medallion Data Lakehouse, 360° Sales Productivity & Daily Operations Ecosystem)",
+      "detail": "Implemented `Bronze/Silver/Gold` Data Lakehouse ([dataLake.js](../api/services/dataLake.js), `/api/datalake/*` incl. `POST /query`), `GET /api/productivity/360`, Daily Shift Lifecycle (`/api/workforce/shifts`), In-Visit Orders & OOS/Promo (`/api/orders`), Coaching & Commissions (`/api/workforce/coaching|commissions`), Geospatial Heatmaps (`/api/analytics/heatmap`), plus full Flutter UI. **Security & QA Signed Off** (`23/23` S13 + `28/28` S14–16 + `34/34` remediation).",
+      "owner": "Tarek (SA) / Omar (Dev)",
+      "roleId": "po",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Sprint",
+      "title": "Sprint 12 (`v4.0-alpha` — Next-Level BI & 360° Control Tower)",
+      "detail": "Implemented `GET /api/analytics/bi` (`ADR-010`), `ForecastLinePainter`, Global Cross-Filter Pill Bar, `MoM|QoQ|YoY` Variance Waterfall, 90-Day Forecast, and Management by Exception Feed (`STORY-024`–`STORY-025`, `DESIGN_NOTES.md §11`, [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md) `§12`). **Security & QA Signed Off** (`4/4 Pass`).",
+      "owner": "Full Team (Omar, Hana, Salma)",
+      "roleId": "pm",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Sprints",
+      "title": "Sprints 4–11 (`P6`–`P9`)",
+      "detail": "Implemented Offline Sync (`/api/sync/*`), 100m GPS Geofencing, Geo-Stamped Watermarks & 1-Click Audit Report, Auto-SLA Ticketing (`/api/tickets`), Gamification & Bulk Rebalance, AI Purity/OOS/Relocation (`/api/insights/*`), Data Completeness & Sub-District Rollups, ERP/DMS Webhooks & Executive ROI (`/api/integrations/*`), and PostGIS Readiness (`scripts/migrate_to_postgres.sql`). **Security & QA Signed Off** (`52/52` isolated + `35/35` `.dart` files).",
+      "owner": "Full Team (Omar, Hana, Salma)",
+      "roleId": "pm",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Track",
+      "title": "Track 1 — Shift Polish & Live Snapshots",
+      "detail": "Aligned Supervisor `pendingReviewsCount` (`15` = `GET /api/form-responses`), added `comparedMonthsLabel` (`\"Aug → Sep\"`) & collapsible same-day audits in [customer_360_drawer.dart](../frontend/lib/views/customer_360_drawer.dart), and captured **7 live authenticated screenshots** into `docs/screenshots/` embedded in [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md).",
+      "owner": "Karim (PO)",
+      "roleId": "po",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Full-Shift",
+      "title": "Full-Shift Role Simulations",
+      "detail": "Hired and ran full daily shifts on `http://localhost:5000` for **Branch Supervisor** (`supervisor@sales.com`), **Field Sales Rep** (`omnia@sales.com`), and **Maintenance Technician** (`tech@sales.com` verified by QA) (`1,403` chillers / `7` batches preserved).",
+      "owner": "Full Team (Omar, Hana, Salma)",
+      "roleId": "pm",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "Sprint",
+      "title": "Sprint 3 (Sales Hierarchy RBAC, Role Dashboards & Statistics)",
+      "detail": "Implemented `owner`, `regional_manager`/`admin`, `supervisor`, `agent`, `technician` RBAC (`ADR-008`), `GET /api/stats/dashboard`, `PATCH /api/chillers/:id/condition`, [dashboard_widgets.dart](../frontend/lib/widgets/dashboard_widgets.dart), [dashboard_view.dart](../frontend/lib/views/dashboard_view.dart) (Tab 0 `Home`), and updated [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md). CI Run `44551234822` succeeded; live `http://localhost:5000` QA passed (**34/34** remediation + headless Chrome `0` errors).",
+      "owner": "Tarek (SA) / Omar (Dev)",
+      "roleId": "ba",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "OPS-01",
+      "title": "OPS-01 & Live Local QA (`http://localhost:5000`)",
+      "detail": "Compiled Flutter Web UI via CI (`p5-local-build`), pulled `public/`, restarted `:5000`, and passed **8/8** live QA items (**67 Passed, 0 Failed** assertions, `0` browser console/HTTP errors).",
+      "owner": "Hana (QA)",
+      "roleId": "qa",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "BA",
+      "title": "BA Living User Guide",
+      "detail": "Documented P4 & P5 in [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md) (`§1.2–§1.4`, `§2.1`, `§2.3`, `§3`, `§4`, `§6.3`).",
+      "owner": "Salma (BA)",
+      "roleId": "ba",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "P4",
+      "title": "P4 & P5 QA Sign-Off",
+      "detail": "**5 Pass, 1 Partial, 0 Fail** (`STORY-006`–`009` all **PASS**, `34/34` regression **PASS**, `0` `[ROUTE -> DEV]`, `0` `[ROUTE -> BA]`). See [06-qa/TEST_PLAN.md](06-qa/TEST_PLAN.md).",
+      "owner": "Hana (QA)",
+      "roleId": "qa",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "P5",
+      "title": "P5 (UI/UX Sprint 2 — `STORY-008`, `STORY-009`)",
+      "detail": "Implemented Data Table sticky pinning, density toggle & 3-level multi-sort (`data_table_view.dart`), `Before → After` Delta diff cards (`delta_view.dart`), `AuditPhotoGallery` 1x–4x Lightbox (`audit_photo_gallery.dart`), `AppToast` & inline validation + auto-scroll, and `EN / عربي` RTL + `flutter_localizations` + WCAG AA readiness.",
+      "owner": "Youssef (UI/UX) / Omar (Dev)",
+      "roleId": "uiux",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "P4",
+      "title": "P4 (UI/UX Sprint 1 — `STORY-006`, `STORY-007`)",
+      "detail": "Implemented `app_tokens.dart` (Dark / Light / Outdoor Field Contrast), `app_feedback.dart` (`AppSkeleton` & `AppEmptyState`), `Efficiency | Condition` map pins, `.xlsx/.xls/.csv` drag-and-drop upload with `Errors Only` preview, and mobile thumb-zone bottom `NavigationBar`.",
+      "owner": "Youssef (UI/UX) / Omar (Dev)",
+      "roleId": "uiux",
+      "priority": "Delivered",
+      "status": "Done"
+    },
+    {
+      "id": "P3",
+      "title": "P3 (Backend Modularization `ADR-001` & Hardening `ADR-005`)",
+      "detail": "Decomposed `api/index.js` (`2,965` → `148` lines) into `api/routes/`, `api/services/`, `api/middleware/`, `api/utils/` + `CORS_ORIGINS` allowlist. **Security Signed Off** (`0` Critical/High/Med) & **QA Signed Off** (**69/69 Pass**).",
+      "owner": "Tarek (SA) / Omar (Dev)",
+      "roleId": "ba",
+      "priority": "Delivered",
+      "status": "Done"
+    }
+  ],
+  "board": {
+    "done": [
+      {
+        "id": "P3",
+        "title": "P3 (Backend Modularization `ADR-001` & Hardening `ADR-005`)",
+        "detail": "Decomposed `api/index.js` (`2,965` → `148` lines) into `api/routes/`, `api/services/`, `api/middleware/`, `api/utils/` + `CORS_ORIGINS` allowlist. **Security Signed Off** (`0` Critical/High/Med) & **QA Signed Off** (**69/69 Pass**).",
+        "owner": "Tarek (SA) / Omar (Dev)",
+        "roleId": "ba",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "P4",
+        "title": "P4 (UI/UX Sprint 1 — `STORY-006`, `STORY-007`)",
+        "detail": "Implemented `app_tokens.dart` (Dark / Light / Outdoor Field Contrast), `app_feedback.dart` (`AppSkeleton` & `AppEmptyState`), `Efficiency | Condition` map pins, `.xlsx/.xls/.csv` drag-and-drop upload with `Errors Only` preview, and mobile thumb-zone bottom `NavigationBar`.",
+        "owner": "Youssef (UI/UX) / Omar (Dev)",
+        "roleId": "uiux",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "P5",
+        "title": "P5 (UI/UX Sprint 2 — `STORY-008`, `STORY-009`)",
+        "detail": "Implemented Data Table sticky pinning, density toggle & 3-level multi-sort (`data_table_view.dart`), `Before → After` Delta diff cards (`delta_view.dart`), `AuditPhotoGallery` 1x–4x Lightbox (`audit_photo_gallery.dart`), `AppToast` & inline validation + auto-scroll, and `EN / عربي` RTL + `flutter_localizations` + WCAG AA readiness.",
+        "owner": "Youssef (UI/UX) / Omar (Dev)",
+        "roleId": "uiux",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "P4",
+        "title": "P4 & P5 QA Sign-Off",
+        "detail": "**5 Pass, 1 Partial, 0 Fail** (`STORY-006`–`009` all **PASS**, `34/34` regression **PASS**, `0` `[ROUTE -> DEV]`, `0` `[ROUTE -> BA]`). See [06-qa/TEST_PLAN.md](06-qa/TEST_PLAN.md).",
+        "owner": "Hana (QA)",
+        "roleId": "qa",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "BA",
+        "title": "BA Living User Guide",
+        "detail": "Documented P4 & P5 in [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md) (`§1.2–§1.4`, `§2.1`, `§2.3`, `§3`, `§4`, `§6.3`).",
+        "owner": "Salma (BA)",
+        "roleId": "ba",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "OPS-01",
+        "title": "OPS-01 & Live Local QA (`http://localhost:5000`)",
+        "detail": "Compiled Flutter Web UI via CI (`p5-local-build`), pulled `public/`, restarted `:5000`, and passed **8/8** live QA items (**67 Passed, 0 Failed** assertions, `0` browser console/HTTP errors).",
+        "owner": "Hana (QA)",
+        "roleId": "qa",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Sprint",
+        "title": "Sprint 3 (Sales Hierarchy RBAC, Role Dashboards & Statistics)",
+        "detail": "Implemented `owner`, `regional_manager`/`admin`, `supervisor`, `agent`, `technician` RBAC (`ADR-008`), `GET /api/stats/dashboard`, `PATCH /api/chillers/:id/condition`, [dashboard_widgets.dart](../frontend/lib/widgets/dashboard_widgets.dart), [dashboard_view.dart](../frontend/lib/views/dashboard_view.dart) (Tab 0 `Home`), and updated [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md). CI Run `44551234822` succeeded; live `http://localhost:5000` QA passed (**34/34** remediation + headless Chrome `0` errors).",
+        "owner": "Tarek (SA) / Omar (Dev)",
+        "roleId": "ba",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Full-Shift",
+        "title": "Full-Shift Role Simulations",
+        "detail": "Hired and ran full daily shifts on `http://localhost:5000` for **Branch Supervisor** (`supervisor@sales.com`), **Field Sales Rep** (`omnia@sales.com`), and **Maintenance Technician** (`tech@sales.com` verified by QA) (`1,403` chillers / `7` batches preserved).",
+        "owner": "Full Team (Omar, Hana, Salma)",
+        "roleId": "pm",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Track",
+        "title": "Track 1 — Shift Polish & Live Snapshots",
+        "detail": "Aligned Supervisor `pendingReviewsCount` (`15` = `GET /api/form-responses`), added `comparedMonthsLabel` (`\"Aug → Sep\"`) & collapsible same-day audits in [customer_360_drawer.dart](../frontend/lib/views/customer_360_drawer.dart), and captured **7 live authenticated screenshots** into `docs/screenshots/` embedded in [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md).",
+        "owner": "Karim (PO)",
+        "roleId": "po",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Sprints",
+        "title": "Sprints 4–11 (`P6`–`P9`)",
+        "detail": "Implemented Offline Sync (`/api/sync/*`), 100m GPS Geofencing, Geo-Stamped Watermarks & 1-Click Audit Report, Auto-SLA Ticketing (`/api/tickets`), Gamification & Bulk Rebalance, AI Purity/OOS/Relocation (`/api/insights/*`), Data Completeness & Sub-District Rollups, ERP/DMS Webhooks & Executive ROI (`/api/integrations/*`), and PostGIS Readiness (`scripts/migrate_to_postgres.sql`). **Security & QA Signed Off** (`52/52` isolated + `35/35` `.dart` files).",
+        "owner": "Full Team (Omar, Hana, Salma)",
+        "roleId": "pm",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Sprint",
+        "title": "Sprint 12 (`v4.0-alpha` — Next-Level BI & 360° Control Tower)",
+        "detail": "Implemented `GET /api/analytics/bi` (`ADR-010`), `ForecastLinePainter`, Global Cross-Filter Pill Bar, `MoM|QoQ|YoY` Variance Waterfall, 90-Day Forecast, and Management by Exception Feed (`STORY-024`–`STORY-025`, `DESIGN_NOTES.md §11`, [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md) `§12`). **Security & QA Signed Off** (`4/4 Pass`).",
+        "owner": "Full Team (Omar, Hana, Salma)",
+        "roleId": "pm",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Sprints",
+        "title": "Sprints 13–16 (`v4.5-ga` — Medallion Data Lakehouse, 360° Sales Productivity & Daily Operations Ecosystem)",
+        "detail": "Implemented `Bronze/Silver/Gold` Data Lakehouse ([dataLake.js](../api/services/dataLake.js), `/api/datalake/*` incl. `POST /query`), `GET /api/productivity/360`, Daily Shift Lifecycle (`/api/workforce/shifts`), In-Visit Orders & OOS/Promo (`/api/orders`), Coaching & Commissions (`/api/workforce/coaching|commissions`), Geospatial Heatmaps (`/api/analytics/heatmap`), plus full Flutter UI. **Security & QA Signed Off** (`23/23` S13 + `28/28` S14–16 + `34/34` remediation).",
+        "owner": "Tarek (SA) / Omar (Dev)",
+        "roleId": "po",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Sprints",
+        "title": "Sprints 17–19 (`v5.0` — Approval Workflow Engine, Asset Procurement Lifecycle & Zero-Training Descriptive UX)",
+        "detail": "Implemented `/api/workflows/*` ([workflows.js](../api/routes/workflows.js)), `/api/procurement/*` ([procurement.js](../api/routes/procurement.js)), `HeroKpiCard` `\"?\"` popovers, `WorkflowProgressStepper`, `ContextualHintBanner`, and 3-Step Guided Procurement Wizard ([dashboard_widgets.dart](../frontend/lib/widgets/dashboard_widgets.dart), [dashboard_view.dart](../frontend/lib/views/dashboard_view.dart)) + clean product-focused [../docs/USER_GUIDE.md](../docs/USER_GUIDE.md) & [../docs/USER_GUIDE.pdf](../docs/USER_GUIDE.pdf) (zero sprint labels, `Who Uses This:` per feature).",
+        "owner": "Full Team (Omar, Hana, Salma)",
+        "roleId": "uiux",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Wave",
+        "title": "Wave 1 — Sprints 20–21 (`v5.1`–`v5.2` — AI Copilot \"Ask Your Data Lake\" & Automated WhatsApp/SMS Approval Bot)",
+        "detail": "Implemented `POST /api/copilot/ask` ([copilot.js](../api/routes/copilot.js)), `/api/messaging/*` ([messaging.js](../api/routes/messaging.js) w/ HMAC-SHA256 signed 1-tap approvals & self-approval block), Dashboard AI Copilot drawer & WhatsApp Nudge actions (`15/15` isolated assertions).",
+        "owner": "Tarek (SA) / Omar (Dev)",
+        "roleId": "sa",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Wave",
+        "title": "Wave 2 — Sprints 22–24 (`v5.3`–`v5.5` — Smart Inventory, Credit/DSO Collections & Trade Promotions)",
+        "detail": "Implemented `/api/inventory/*` ([inventory.js](../api/routes/inventory.js)), `/api/finance/*` ([finance.js](../api/routes/finance.js)), `/api/promotions/*` ([promotions.js](../api/routes/promotions.js)), plus Dashboard cards & `docs/USER_GUIDE.md` §10 (`18/18` isolated assertions).",
+        "owner": "Full Team (Omar, Hana, Salma)",
+        "roleId": "pm",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Wave",
+        "title": "Wave 3 — Sprints 25–27 (`v5.6`–`v5.8` — Predictive Churn, Live IoT Telemetry & Multi-Country/Arabic L10n)",
+        "detail": "Implemented `/api/insights/churn-risk`, `/api/insights/retention-playbooks` ([insights.js](../api/routes/insights.js)), `/api/iot/*` ([iot.js](../api/routes/iot.js) w/ auto-SLA cold-chain tickets), `/api/localization/*` ([localization.js](../api/routes/localization.js)), `app_strings.dart`, Currency/Churn/IoT Dashboard cards & `docs/USER_GUIDE.md` §11 (`17/17` isolated assertions).",
+        "owner": "Full Team (Omar, Hana, Salma)",
+        "roleId": "pm",
+        "priority": "Delivered",
+        "status": "Done"
+      },
+      {
+        "id": "Wave",
+        "title": "Wave 4 — Sprints 28–29 (`v5.9`–`v6.0` — Self-Service Report Designer, Multi-Tenant SaaS, Enterprise SSO & PostgreSQL/PostGIS Readiness)",
+        "detail": "Implemented `/api/reports/*` ([reports.js](../api/routes/reports.js) w/ XSS escape & CSV formula neutralization), `/api/enterprise/*` ([enterprise.js](../api/routes/enterprise.js) w/ SSO secret masking) & [dbAdapter.js](../api/services/dbAdapter.js), Dashboard cards, `docs/USER_GUIDE.md` §12 (`27/27` isolated assertions), **Final QA Sign-Off (`68/68` Pass)**, and **Security Hardening (`0` Critical / `0` High)**.",
+        "owner": "Karim (PO)",
+        "roleId": "po",
+        "priority": "Delivered",
+        "status": "Done"
+      }
+    ],
+    "queue": [
+      {
+        "id": "BA-07",
+        "scope": "docs/USER_GUIDE.md",
+        "title": "BA-07: docs/USER_GUIDE.md",
+        "detail": "Capture authenticated User Guide snapshots (`02`–`21`) from live `http://localhost:5000`",
+        "owner": "BA",
+        "roleId": "ba",
+        "priority": "Medium",
+        "status": "Queued"
+      },
+      {
+        "id": "SPR-20",
+        "scope": "v5.1 · AI & Data Lake",
+        "title": "SPR-20: v5.1 · AI & Data Lake",
+        "detail": "AI Copilot & Natural-Language Executive Q&A (\"Ask Your Data Lake\") — RBAC-safe conversational Lakehouse query drawer with inline charts & lineage",
+        "owner": "Tarek (SA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+        "roleId": "dev",
+        "priority": "Critical",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-21",
+        "scope": "v5.2 · Messaging & Ops",
+        "title": "SPR-21: v5.2 · Messaging & Ops",
+        "detail": "Automated WhatsApp / SMS Field Alerts & Approval Bot — SLA nudges, morning briefings & 1-tap signed WhatsApp approvals logged to Bronze audit",
+        "owner": "Omar (Dev), Tarek (SA), Rami (Sec), Hana (QA)",
+        "roleId": "dev",
+        "priority": "Critical",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-22",
+        "scope": "v5.3 · Inventory & Service",
+        "title": "SPR-22: v5.3 · Inventory & Service",
+        "detail": "Smart Inventory, Warehouse Transfer & Spare-Parts Management — multi-warehouse stock, inter-branch transfers, van stock & repair TCO linkage",
+        "owner": "Salma (BA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+        "roleId": "dev",
+        "priority": "High",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-23",
+        "scope": "v5.4 · Finance & Credit",
+        "title": "SPR-23: v5.4 · Finance & Credit",
+        "detail": "Customer Credit Limits, DSO Aging & Invoice Collection Engine — live credit-hold checks, aging buckets, field collections & approval-gated overrides",
+        "owner": "Salma (BA), Tarek (SA), Omar (Dev), Hana (QA)",
+        "roleId": "dev",
+        "priority": "High",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-24",
+        "scope": "v5.5 · Commercial & Promo",
+        "title": "SPR-24: v5.5 · Commercial & Promo",
+        "detail": "Trade Promotions, Rebates & Display Contract Compliance — promo scheme builder, volume rebates, photo-verified POSM compliance & Promo ROI mart",
+        "owner": "Salma (BA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+        "roleId": "dev",
+        "priority": "High",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-25",
+        "scope": "v5.6 · Predictive AI",
+        "title": "SPR-25: v5.6 · Predictive AI",
+        "detail": "Predictive Churn & Outlet Retention Playbooks — ML churn risk scoring, explainable drivers, auto-routed retention playbooks & win-back dashboard",
+        "owner": "Tarek (SA), Omar (Dev), Youssef (UI/UX), Hana (QA)",
+        "roleId": "dev",
+        "priority": "High",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-26",
+        "scope": "v5.7 · IoT & Fleet",
+        "title": "SPR-26: v5.7 · IoT & Fleet",
+        "detail": "Live Fleet Telemetry & IoT Chiller Temperature / Door-Open Alerts — MQTT/webhook telemetry ingestion, cold-chain anomaly alerts & live map overlay",
+        "owner": "Tarek (SA), Omar (Dev), Ziad (DevOps), Hana (QA)",
+        "roleId": "dev",
+        "priority": "Medium",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-27",
+        "scope": "v5.8 · Global & L10n",
+        "title": "SPR-27: v5.8 · Global & L10n",
+        "detail": "Multi-Country / Multi-Currency & Full Arabic Localization Pack — FX consolidation, country VAT/workweek profiles & 100% Arabic RTL across all modules",
+        "owner": "Salma (BA), Youssef (UI/UX), Omar (Dev), Hana (QA)",
+        "roleId": "dev",
+        "priority": "High",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-28",
+        "scope": "v5.9 · Executive BI",
+        "title": "SPR-28: v5.9 · Executive BI",
+        "detail": "Self-Service Report Designer & Scheduled Executive PDF Packs — drag-and-drop Gold mart builder, custom formulas & scheduled branded PDF/XLSX packs",
+        "owner": "Youssef (UI/UX), Omar (Dev), Hana (QA)",
+        "roleId": "dev",
+        "priority": "Medium",
+        "status": "Done"
+      },
+      {
+        "id": "SPR-29",
+        "scope": "v6.0 · Enterprise SaaS",
+        "title": "SPR-29: v6.0 · Enterprise SaaS",
+        "detail": "Full PostgreSQL/PostGIS Production Cutover, Multi-Tenant SaaS & Enterprise SSO (SAML/OIDC) — RLS tenant isolation, SCIM, HA/PITR & load certification",
+        "owner": "Tarek (SA), Ziad (DevOps), Rami (Sec), Omar (Dev), Hana (QA)",
+        "roleId": "dev",
+        "priority": "Critical",
+        "status": "Done"
+      }
+    ]
+  },
+  "recentFiles": [
+    {
+      "path": "docs/USER_GUIDE.pdf",
+      "size": 4748869,
+      "mtime": "2026-11-20T10:14:32.523Z",
+      "mtimeMs": 1795169672523.2495
+    },
+    {
+      "path": "team/BOARD.md",
+      "size": 10584,
+      "mtime": "2026-11-20T10:14:02.474Z",
+      "mtimeMs": 1795169642474.3657
+    },
+    {
+      "path": "api/routes/finance.js",
+      "size": 21716,
+      "mtime": "2026-11-20T10:12:35.879Z",
+      "mtimeMs": 1795169555879.256
+    },
+    {
+      "path": "api/routes/inventory.js",
+      "size": 18080,
+      "mtime": "2026-11-20T10:12:29.547Z",
+      "mtimeMs": 1795169549547.381
+    },
+    {
+      "path": "api/routes/iot.js",
+      "size": 10095,
+      "mtime": "2026-11-20T10:12:23.151Z",
+      "mtimeMs": 1795169543151.0881
+    },
+    {
+      "path": "api/routes/messaging.js",
+      "size": 17011,
+      "mtime": "2026-11-20T10:12:20.766Z",
+      "mtimeMs": 1795169540765.5847
+    },
+    {
+      "path": "team/06-qa/TEST_PLAN.md",
+      "size": 54529,
+      "mtime": "2026-11-20T10:10:50.190Z",
+      "mtimeMs": 1795169450189.952
+    },
+    {
+      "path": "team/05-developers/DEV_LOG.md",
+      "size": 61941,
+      "mtime": "2026-11-20T10:01:22.779Z",
+      "mtimeMs": 1795168882778.7515
+    },
+    {
+      "path": "frontend/lib/views/dashboard_view.dart",
+      "size": 285836,
+      "mtime": "2026-11-20T09:56:52.496Z",
+      "mtimeMs": 1795168612495.8113
+    },
+    {
+      "path": "frontend/lib/services/api_service.dart",
+      "size": 95702,
+      "mtime": "2026-11-20T09:55:42.988Z",
+      "mtimeMs": 1795168542987.6885
+    },
+    {
+      "path": "frontend/lib/l10n/app_strings.dart",
+      "size": 8701,
+      "mtime": "2026-11-20T09:55:15.546Z",
+      "mtimeMs": 1795168515545.9385
+    },
+    {
+      "path": "api/index.js",
+      "size": 7564,
+      "mtime": "2026-11-20T09:53:51.011Z",
+      "mtimeMs": 1795168431010.5474
+    },
+    {
+      "path": "api/routes/enterprise.js",
+      "size": 14198,
+      "mtime": "2026-11-20T09:53:36.381Z",
+      "mtimeMs": 1795168416380.9065
+    },
+    {
+      "path": "api/services/dbAdapter.js",
+      "size": 4964,
+      "mtime": "2026-11-20T09:52:47.877Z",
+      "mtimeMs": 1795168367877.4883
+    },
+    {
+      "path": "api/routes/reports.js",
+      "size": 27063,
+      "mtime": "2026-11-20T09:52:23.703Z",
+      "mtimeMs": 1795168343703.4724
+    },
+    {
+      "path": "api/services/storage.js",
+      "size": 24526,
+      "mtime": "2026-11-20T09:50:54.082Z",
+      "mtimeMs": 1795168254082.3943
+    },
+    {
+      "path": "team/monitor/state.json",
+      "size": 42746,
+      "mtime": "2026-11-20T09:49:52.989Z",
+      "mtimeMs": 1795168192988.5115
+    },
+    {
+      "path": "api/routes/localization.js",
+      "size": 6743,
+      "mtime": "2026-11-20T09:22:42.987Z",
+      "mtimeMs": 1795166562986.766
+    }
+  ],
+  "git": {
+    "branch": "test",
+    "commits": [
+      {
+        "hash": "9500511",
+        "when": "18 hours ago",
+        "message": "feat(sprint-12): v4.0-alpha Next-Level BI, Cross-Filtering, Variance, 90-Day Forecast & EBM"
+      },
+      {
+        "hash": "c42ca5b",
+        "when": "18 hours ago",
+        "message": "fix(flutter): resolve Sprint 4-11 compile errors, dart:html VM imports, and widget signatures"
+      },
+      {
+        "hash": "46313d0",
+        "when": "18 hours ago",
+        "message": "chore: include remaining P6-P9 Flutter views and team logs"
+      },
+      {
+        "hash": "cc1234a",
+        "when": "18 hours ago",
+        "message": "feat(sprints-4-11): complete P6-P9 offline sync, geofencing, SLA tickets, gamification, AI insights, ERP/ROI, and PostGIS readiness"
+      },
+      {
+        "hash": "3b8c80c",
+        "when": "19 hours ago",
+        "message": "chore(ci): rebuild Flutter Web assets into public/"
+      },
+      {
+        "hash": "f8c3800",
+        "when": "19 hours ago",
+        "message": "fix(ui): fix AppEmptyState, reviewFormResponse, and list cast in dashboard_view"
+      },
+      {
+        "hash": "fb75b49",
+        "when": "19 hours ago",
+        "message": "fix(sprint-3): scope form-responses/latest-batch and fix FormFillerDialog call in dashboard_view"
+      },
+      {
+        "hash": "bffe04e",
+        "when": "19 hours ago",
+        "message": "feat(sprint-3): 5-tier sales hierarchy RBAC, dashboard stats API, and role-tailored Dashboard UI"
+      },
+      {
+        "hash": "695425f",
+        "when": "20 hours ago",
+        "message": "chore(ci): rebuild Flutter Web assets into public/"
+      },
+      {
+        "hash": "c1685ba",
+        "when": "20 hours ago",
+        "message": "fix(ui): wrap login security badge text in Flexible to prevent RenderFlex overflow"
+      }
+    ],
+    "dirtyCount": 55
+  }
+}

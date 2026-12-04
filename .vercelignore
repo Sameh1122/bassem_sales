@@ -1,0 +1,12 @@
+.git
+.github
+.env
+.env.*
+frontend
+docs
+team
+scripts/*
+!scripts/migrate_to_postgres.sql
+*.pdf
+*.log
+node_modules

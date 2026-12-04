@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../services/offline_sync_service.dart';
+import '../l10n/app_strings.dart';
 import '../widgets/app_feedback.dart';
 import '../widgets/geofence_pill.dart';
 
@@ -44,11 +45,146 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
   double? _distanceMeters;
   bool _isLocatingGps = true;
 
+  // Wave A (SPR-32): Multi-SKU Governed Catalog Cart & Server-Locked Pricing
+  bool _orderSectionExpanded = false;
+  bool _captureOrder = false;
+  List<Map<String, dynamic>> _catalogSkus = [];
+  bool _isLoadingCatalog = false;
+  bool _isQuotingCart = false;
+  bool _isLoadingLastOrder = false;
+  Map<String, dynamic>? _liveQuote;
+  String? _orderErrorBanner;
+  String _selectedChannel = 'traditional_trade';
+  final List<Map<String, dynamic>> _cartLines = [];
+  final TextEditingController _oosSkusController = TextEditingController();
+  final TextEditingController _promoNotesController = TextEditingController();
+  bool _posmCompliant = true;
+
   @override
   void initState() {
     super.initState();
     _loadAvailableForms();
+    _loadCatalogSkus();
     _acquireGps();
+  }
+
+  Future<void> _loadCatalogSkus() async {
+    if (mounted) setState(() => _isLoadingCatalog = true);
+    try {
+      final skus = await ApiService.fetchCatalogSkus();
+      if (mounted) {
+        setState(() {
+          _catalogSkus = skus;
+          _isLoadingCatalog = false;
+          if (_cartLines.isEmpty && _catalogSkus.isNotEmpty) {
+            _cartLines.add({
+              'skuCode': _catalogSkus.first['skuCode']?.toString() ?? '',
+              'uom': 'case',
+              'qty': 1,
+            });
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingCatalog = false);
+    }
+  }
+
+  Future<void> _refreshLiveQuote() async {
+    final validItems = _cartLines
+        .where((l) => (l['skuCode']?.toString() ?? '').isNotEmpty && ((l['qty'] as int?) ?? 0) > 0)
+        .map((l) => {
+              'skuCode': l['skuCode'].toString(),
+              'uom': l['uom']?.toString() ?? 'case',
+              'qty': (l['qty'] as int?) ?? 1,
+            })
+        .toList();
+    if (validItems.isEmpty) {
+      if (mounted) setState(() => _liveQuote = null);
+      return;
+    }
+    if (mounted) setState(() => _isQuotingCart = true);
+    try {
+      final quote = await ApiService.quoteOrderCart(
+        channel: _selectedChannel,
+        branch: widget.chiller['branch']?.toString(),
+        items: validItems,
+        posmCompliant: _posmCompliant,
+      );
+      if (mounted) {
+        setState(() {
+          _liveQuote = quote;
+          _isQuotingCart = false;
+          _orderErrorBanner = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isQuotingCart = false;
+          _orderErrorBanner = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _repeatLastOrder() async {
+    final chillerCode = (widget.chiller['chillerCode'] ?? '').toString().trim();
+    if (chillerCode.isEmpty) return;
+    setState(() {
+      _isLoadingLastOrder = true;
+      _orderErrorBanner = null;
+    });
+    try {
+      final res = await ApiService.fetchOrders(chillerCode: chillerCode);
+      final orders = (res['orders'] as List<dynamic>? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (orders.isEmpty) {
+        if (mounted) {
+          setState(() => _isLoadingLastOrder = false);
+          AppToast.show(context, type: AppToastType.warning, message: 'No previous orders found for this outlet.');
+        }
+        return;
+      }
+      final lastOrder = orders.first;
+      final rawItems = (lastOrder['items'] as List<dynamic>? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .where((it) => it['isFoc'] != true && (it['skuCode']?.toString() ?? '').isNotEmpty)
+          .toList();
+      if (rawItems.isEmpty) {
+        if (mounted) {
+          setState(() => _isLoadingLastOrder = false);
+          AppToast.show(context, type: AppToastType.warning, message: 'Last order had no repeatable SKU lines.');
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _captureOrder = true;
+          _orderSectionExpanded = true;
+          _cartLines
+            ..clear()
+            ..addAll(rawItems.map((it) => {
+                  'skuCode': it['skuCode'].toString(),
+                  'uom': (it['uom']?.toString() ?? 'case').toLowerCase(),
+                  'qty': (it['qty'] is num) ? (it['qty'] as num).toInt().clamp(1, 9999) : 1,
+                }));
+          _isLoadingLastOrder = false;
+        });
+        await _refreshLiveQuote();
+        if (mounted) {
+          AppToast.show(context, type: AppToastType.success, message: 'Loaded ${_cartLines.length} line(s) from last order.');
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingLastOrder = false;
+          _orderErrorBanner = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
   }
 
   Future<void> _acquireGps() async {
@@ -81,6 +217,8 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
     for (var controller in _textControllers.values) {
       controller.dispose();
     }
+    _oosSkusController.dispose();
+    _promoNotesController.dispose();
     super.dispose();
   }
 
@@ -310,12 +448,99 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
         checkInLng: _checkInLng,
       );
 
+      if (_captureOrder) {
+        final oosList = _oosSkusController.text
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        final items = _cartLines
+            .where((l) => (l['skuCode']?.toString() ?? '').trim().isNotEmpty && ((l['qty'] as int?) ?? 0) > 0)
+            .map((l) => <String, dynamic>{
+                  'skuCode': l['skuCode'].toString().trim(),
+                  'uom': (l['uom']?.toString() ?? 'case').toLowerCase(),
+                  'qty': (l['qty'] as int?) ?? 1,
+                })
+            .toList();
+        try {
+          await ApiService.submitOrder(
+            chillerCode: chillerCode,
+            customerCode: widget.chiller['customerCode']?.toString(),
+            customerName: customerName,
+            branch: widget.chiller['branch']?.toString(),
+            channel: _selectedChannel,
+            items: items,
+            oosSkus: oosList,
+            posmCompliant: _posmCompliant,
+            promoNotes: _promoNotesController.text.trim(),
+          );
+        } catch (orderErr) {
+          final msg = orderErr.toString().replaceFirst('Exception: ', '');
+          final orderErrLower = orderErr.toString().toLowerCase();
+          final isBusinessErr = msg.contains('CREDIT_HOLD_BLOCKED') ||
+              msg.contains('INSUFFICIENT_VAN_STOCK') ||
+              orderErrLower.contains('409') ||
+              orderErrLower.contains('400') ||
+              orderErrLower.contains('403') ||
+              orderErrLower.contains('422');
+          final isOrderNetworkErr = !isBusinessErr &&
+              (orderErrLower.contains('socket') ||
+                  orderErrLower.contains('clientexception') ||
+                  orderErrLower.contains('failed host') ||
+                  orderErrLower.contains('xmlhttprequest') ||
+                  orderErrLower.contains('network') ||
+                  orderErrLower.contains('failed to fetch') ||
+                  orderErrLower.contains('timeout') ||
+                  !OfflineSyncService.instance.isOnline);
+          if (isOrderNetworkErr) {
+            // Sprint 39 (v7.2): never lose the cart - queue the order for background sync.
+            await OfflineSyncService.instance.enqueueOrder(
+              chillerCode: chillerCode,
+              customerName: customerName,
+              items: items,
+              customerCode: widget.chiller['customerCode']?.toString(),
+              branch: widget.chiller['branch']?.toString(),
+              channel: _selectedChannel,
+              posmCompliant: _posmCompliant,
+              notes: _promoNotesController.text.trim(),
+            );
+            OfflineSyncService.instance.setOnline(false);
+            if (mounted) {
+              setState(() => _isSubmitting = false);
+              Navigator.of(context).pop();
+              widget.onSubmitted();
+              AppToast.show(
+                context,
+                type: AppToastType.warning,
+                message: AppStrings.tr(context, 'field_order_saved_offline'),
+              );
+            }
+            return;
+          }
+          if (mounted) {
+            setState(() {
+              _isSubmitting = false;
+              _orderSectionExpanded = true;
+              _orderErrorBanner = msg;
+            });
+            AppToast.show(
+              context,
+              type: AppToastType.error,
+              message: msg.contains('CREDIT_HOLD_BLOCKED')
+                  ? '${AppStrings.tr(context, 'field_order_blocked_credit')}: $msg'
+                  : '${AppStrings.tr(context, 'field_order_failed')}: $msg',
+            );
+          }
+          return;
+        }
+      }
+
       OfflineSyncService.instance.setOnline(true);
       if (mounted) {
         setState(() => _isSubmitting = false);
         Navigator.of(context).pop();
         widget.onSubmitted();
-        AppToast.show(context, type: AppToastType.success, message: 'Visit form submitted successfully! Status updated on map.');
+        AppToast.show(context, type: AppToastType.success, message: AppStrings.tr(context, 'field_visit_submitted'));
       }
     } catch (e) {
       final errStr = e.toString().toLowerCase();
@@ -341,13 +566,438 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
           setState(() => _isSubmitting = false);
           Navigator.of(context).pop();
           widget.onSubmitted();
-          AppToast.show(context, type: AppToastType.warning, message: 'Offline ? Visit saved to outbox queue for sync.');
+          AppToast.show(context, type: AppToastType.warning, message: AppStrings.tr(context, 'field_visit_saved_offline'));
         }
       } else if (mounted) {
         setState(() => _isSubmitting = false);
-        AppToast.show(context, type: AppToastType.error, message: 'Submission failed: $e', actionLabel: 'Retry', onAction: _submitForm);
+        AppToast.show(context, type: AppToastType.error, message: '${AppStrings.tr(context, 'field_visit_failed')}: $e', actionLabel: AppStrings.tr(context, 'field_retry'), onAction: _submitForm);
       }
     }
+  }
+
+  Widget _buildOrderCaptureSection() {
+    final quoteItems = (_liveQuote?['items'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: _orderErrorBanner != null
+              ? const Color(0xFFEF4444)
+              : (_captureOrder ? const Color(0xFF06B6D4) : Colors.white12),
+        ),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () {
+              setState(() => _orderSectionExpanded = !_orderSectionExpanded);
+              if (_orderSectionExpanded && _captureOrder && _liveQuote == null) {
+                _refreshLiveQuote();
+              }
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.shopping_cart_checkout, color: Color(0xFF06B6D4), size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'In-Visit Order Cart (Server-Locked Pricing)',
+                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Switch(
+                    value: _captureOrder,
+                    activeColor: const Color(0xFF06B6D4),
+                    onChanged: (v) {
+                      setState(() {
+                        _captureOrder = v;
+                        if (v) _orderSectionExpanded = true;
+                      });
+                      if (v) _refreshLiveQuote();
+                    },
+                  ),
+                  Icon(
+                    _orderSectionExpanded ? Icons.expand_less : Icons.expand_more,
+                    color: Colors.white60,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_orderSectionExpanded) ...[
+            const Divider(color: Colors.white12, height: 1),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_orderErrorBanner != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFEF4444)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.gpp_bad, color: Color(0xFFEF4444), size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _orderErrorBanner!,
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(Icons.close, color: Colors.white70, size: 16),
+                            onPressed: () => setState(() => _orderErrorBanner = null),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedChannel,
+                          dropdownColor: const Color(0xFF1E293B),
+                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                          decoration: const InputDecoration(
+                            labelText: 'Price Channel',
+                            labelStyle: TextStyle(color: Colors.white60, fontSize: 11),
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            DropdownMenuItem(value: 'traditional_trade', child: Text(AppStrings.tr(context, 'field_channel_traditional'))),
+                            DropdownMenuItem(value: 'modern_trade', child: Text(AppStrings.tr(context, 'field_channel_modern'))),
+                            DropdownMenuItem(value: 'horeca', child: Text(AppStrings.tr(context, 'field_channel_horeca'))),
+                            DropdownMenuItem(value: 'wholesale', child: Text(AppStrings.tr(context, 'field_channel_wholesale'))),
+                          ],
+                          onChanged: (val) {
+                            if (val == null) return;
+                            setState(() {
+                              _selectedChannel = val;
+                              _captureOrder = true;
+                            });
+                            _refreshLiveQuote();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _isLoadingLastOrder ? null : _repeatLastOrder,
+                        icon: _isLoadingLastOrder
+                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.replay, size: 15, color: Color(0xFF38BDF8)),
+                        label: Text(AppStrings.tr(context, 'field_repeat_last'), style: TextStyle(fontSize: 11, color: Color(0xFF38BDF8))),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Color(0xFF38BDF8)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_isLoadingCatalog)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: LinearProgressIndicator(color: Color(0xFF06B6D4)),
+                    )
+                  else ...[
+                    ...List.generate(_cartLines.length, (idx) {
+                      final line = _cartLines[idx];
+                      final selectedSku = line['skuCode']?.toString() ?? '';
+                      final selectedUom = line['uom']?.toString() ?? 'case';
+                      final qty = (line['qty'] as int?) ?? 1;
+                      final skuCodes = _catalogSkus.map((s) => s['skuCode']?.toString() ?? '').toList();
+                      final dropdownVal = skuCodes.contains(selectedSku)
+                          ? selectedSku
+                          : (skuCodes.isNotEmpty ? skuCodes.first : null);
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: DropdownButtonFormField<String>(
+                                value: dropdownVal,
+                                isExpanded: true,
+                                dropdownColor: const Color(0xFF1E293B),
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                                decoration: const InputDecoration(
+                                  labelText: 'SKU',
+                                  labelStyle: TextStyle(color: Colors.white60, fontSize: 11),
+                                  isDense: true,
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: _catalogSkus.map((sku) {
+                                  final code = sku['skuCode']?.toString() ?? '';
+                                  final name = sku['nameEn']?.toString() ?? sku['name']?.toString() ?? code;
+                                  return DropdownMenuItem<String>(
+                                    value: code,
+                                    child: Text('$code — $name', overflow: TextOverflow.ellipsis),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val == null) return;
+                                  setState(() {
+                                    _cartLines[idx]['skuCode'] = val;
+                                    _captureOrder = true;
+                                  });
+                                  _refreshLiveQuote();
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SizedBox(
+                              width: 82,
+                              child: DropdownButtonFormField<String>(
+                                value: selectedUom,
+                                dropdownColor: const Color(0xFF1E293B),
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                                decoration: const InputDecoration(
+                                  labelText: 'UOM',
+                                  labelStyle: TextStyle(color: Colors.white60, fontSize: 11),
+                                  isDense: true,
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: [
+                                  DropdownMenuItem(value: 'case', child: Text(AppStrings.tr(context, 'field_uom_case'))),
+                                  DropdownMenuItem(value: 'pack', child: Text(AppStrings.tr(context, 'field_uom_pack'))),
+                                  DropdownMenuItem(value: 'piece', child: Text(AppStrings.tr(context, 'field_uom_piece'))),
+                                ],
+                                onChanged: (val) {
+                                  if (val == null) return;
+                                  setState(() {
+                                    _cartLines[idx]['uom'] = val;
+                                    _captureOrder = true;
+                                  });
+                                  _refreshLiveQuote();
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.white24),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  InkWell(
+                                    onTap: qty > 1
+                                        ? () {
+                                            setState(() {
+                                              _cartLines[idx]['qty'] = qty - 1;
+                                              _captureOrder = true;
+                                            });
+                                            _refreshLiveQuote();
+                                          }
+                                        : null,
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(6),
+                                      child: Icon(Icons.remove, size: 14, color: Colors.white70),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                    child: Text('$qty', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                  ),
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _cartLines[idx]['qty'] = qty + 1;
+                                        _captureOrder = true;
+                                      });
+                                      _refreshLiveQuote();
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(6),
+                                      child: Icon(Icons.add, size: 14, color: Color(0xFF06B6D4)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_cartLines.length > 1)
+                              IconButton(
+                                padding: const EdgeInsets.only(left: 4),
+                                constraints: const BoxConstraints(),
+                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                                onPressed: () {
+                                  setState(() => _cartLines.removeAt(idx));
+                                  _refreshLiveQuote();
+                                },
+                              ),
+                          ],
+                        ),
+                      );
+                    }),
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: _catalogSkus.isEmpty
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _captureOrder = true;
+                                    _cartLines.add({
+                                      'skuCode': _catalogSkus.first['skuCode']?.toString() ?? '',
+                                      'uom': 'case',
+                                      'qty': 1,
+                                    });
+                                  });
+                                  _refreshLiveQuote();
+                                },
+                          icon: const Icon(Icons.add_circle_outline, size: 16, color: Color(0xFF06B6D4)),
+                          label: Text(AppStrings.tr(context, 'field_add_line'), style: TextStyle(color: Color(0xFF06B6D4), fontSize: 12)),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: _isQuotingCart ? null : _refreshLiveQuote,
+                          icon: const Icon(Icons.lock_outline, size: 14, color: Color(0xFF10B981)),
+                          label: Text(
+                            _isQuotingCart ? 'Pricing...' : 'Server-Locked Quote',
+                            style: const TextStyle(color: Color(0xFF10B981), fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_liveQuote != null)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4, bottom: 10),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E293B),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ...quoteItems.map((it) {
+                              final isFoc = it['isFoc'] == true;
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${it['skuCode']} (${it['qty']} ${it['uom']})',
+                                        style: TextStyle(
+                                          color: isFoc ? const Color(0xFF10B981) : Colors.white70,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      isFoc
+                                          ? 'FOC BONUS'
+                                          : '${it['unitPrice']} × ${it['qty']} = ${it['grossLineTotal']} EGP',
+                                      style: TextStyle(
+                                        color: isFoc ? const Color(0xFF10B981) : Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                            const Divider(color: Colors.white12, height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(AppStrings.tr(context, 'field_gross_disc_vat'), style: TextStyle(color: Colors.white60, fontSize: 11)),
+                                Text(
+                                  '${_liveQuote!['grossAmount']} / -${_liveQuote!['onInvoiceDiscount']} / +${_liveQuote!['vatAmount']} EGP',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(AppStrings.tr(context, 'field_grand_total_locked'), style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                Text(
+                                  '${_liveQuote!['grandTotal']} EGP',
+                                  style: const TextStyle(color: Color(0xFF10B981), fontSize: 13, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _oosSkusController,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: 'Out-of-Stock SKUs (comma-separated)',
+                      labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                      hintText: 'e.g. BEV-COLA-330, BEV-ORANGE-1L',
+                      hintStyle: TextStyle(color: Colors.white30, fontSize: 12),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) {
+                      if (!_captureOrder) setState(() => _captureOrder = true);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'POSM & Promo Display Compliant',
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ),
+                      Switch(
+                        value: _posmCompliant,
+                        activeColor: const Color(0xFF10B981),
+                        onChanged: (v) {
+                          setState(() => _posmCompliant = v);
+                          if (_captureOrder) _refreshLiveQuote();
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _promoNotesController,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: 'Promo / Merchandising Notes',
+                      labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -498,7 +1148,7 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
 
                         // Form Selector (if more than 1 form available)
                         if (_forms.length > 1) ...[
-                          const Text('Select Audit Form', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+                          Text(AppStrings.tr(context, 'field_select_audit_form'), style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -549,6 +1199,8 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
                               children: _buildDynamicFields(),
                             ),
                           ),
+                        const SizedBox(height: 16),
+                        _buildOrderCaptureSection(),
                       ],
                     ),
                   ),
@@ -556,7 +1208,7 @@ class _FormFillerDialogState extends State<FormFillerDialog> {
       actions: [
         TextButton(
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+          child: Text(AppStrings.tr(context, 'field_cancel'), style: TextStyle(color: Colors.white60)),
         ),
         ElevatedButton.icon(
           onPressed: (_isSubmitting || _isLoadingForms || _forms.isEmpty) ? null : _submitForm,

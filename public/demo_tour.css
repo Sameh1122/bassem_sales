@@ -1,0 +1,605 @@
+/* Bassem Sales Platform — Interactive Guided Voice Demo Overlay */
+:root {
+  --demo-bg: #0b1220;
+  --demo-surface: #111c33;
+  --demo-surface-2: #172544;
+  --demo-border: rgba(148, 163, 184, 0.22);
+  --demo-text: #f1f5f9;
+  --demo-muted: #94a3b8;
+  --demo-accent: #06b6d4;
+  --demo-accent-2: #3b82f6;
+  --demo-success: #10b981;
+  --demo-shadow: 0 20px 50px rgba(2, 6, 23, 0.65);
+  --demo-font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+#bsp-demo-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 99998;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(6, 182, 212, 0.55);
+  background: linear-gradient(135deg, #0f172a 0%, #0e7490 100%);
+  color: #ffffff;
+  font-family: var(--demo-font);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(6, 182, 212, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+#bsp-demo-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px rgba(6, 182, 212, 0.5);
+}
+
+#bsp-demo-launcher .bsp-pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22d3ee;
+  box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.75);
+  animation: bspPulse 1.8s infinite;
+}
+
+@keyframes bspPulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.75); }
+  70% { box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+}
+
+/* Main Panel — Dock Mode (default) & Theater Mode */
+#bsp-demo-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 440px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 36px);
+  z-index: 99999;
+  display: none;
+  flex-direction: column;
+  background: var(--demo-bg);
+  color: var(--demo-text);
+  border: 1px solid var(--demo-border);
+  border-radius: 18px;
+  box-shadow: var(--demo-shadow);
+  font-family: var(--demo-font);
+  overflow: hidden;
+}
+
+#bsp-demo-panel.open {
+  display: flex;
+}
+
+#bsp-demo-panel.theater {
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  bottom: 20px;
+  width: auto;
+  max-width: none;
+  max-height: none;
+}
+
+#bsp-demo-panel.rtl {
+  direction: rtl;
+  text-align: right;
+}
+
+/* Header */
+.bsp-demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #0f172a 0%, #162544 100%);
+  border-bottom: 1px solid var(--demo-border);
+}
+
+.bsp-demo-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bsp-demo-brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #06b6d4, #3b82f6);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.bsp-demo-brand-title {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bsp-demo-brand-sub {
+  font-size: 11px;
+  color: var(--demo-muted);
+}
+
+.bsp-demo-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bsp-icon-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--demo-border);
+  color: var(--demo-text);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.bsp-icon-btn:hover {
+  background: rgba(6, 182, 212, 0.22);
+  border-color: rgba(6, 182, 212, 0.55);
+}
+
+/* Voice Bar */
+.bsp-voice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--demo-surface);
+  border-bottom: 1px solid var(--demo-border);
+  font-size: 12px;
+}
+
+.bsp-seg {
+  display: inline-flex;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bsp-seg button {
+  border: none;
+  background: transparent;
+  color: var(--demo-muted);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bsp-seg button.active {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  color: #ffffff;
+}
+
+.bsp-select {
+  background: rgba(2, 6, 23, 0.6);
+  color: var(--demo-text);
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  max-width: 170px;
+}
+
+/* Quick-Select Chapter Bar (always visible, instant jump) */
+.bsp-quick-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 14px;
+  background: #0d1629;
+  border-bottom: 1px solid var(--demo-border);
+}
+
+.bsp-quick-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bsp-quick-select {
+  flex: 1;
+  min-width: 0;
+  background: rgba(2, 6, 23, 0.75);
+  color: #f8fafc;
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bsp-quick-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(6, 182, 212, 0.4) transparent;
+}
+
+.bsp-quick-pill {
+  flex: 0 0 auto;
+  border: 1px solid var(--demo-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--demo-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.bsp-quick-pill:hover {
+  background: rgba(6, 182, 212, 0.18);
+  color: #ffffff;
+  border-color: rgba(6, 182, 212, 0.5);
+}
+
+.bsp-quick-pill.active {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* Body Layout */
+.bsp-demo-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bsp-chapter-list {
+  display: none;
+  width: 270px;
+  flex-shrink: 0;
+  border-inline-end: 1px solid var(--demo-border);
+  background: #0d1629;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+#bsp-demo-panel.theater .bsp-chapter-list,
+#bsp-demo-panel.show-chapters .bsp-chapter-list {
+  display: block;
+}
+
+.bsp-chapter-item {
+  width: 100%;
+  text-align: inherit;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--demo-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.bsp-chapter-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--demo-text);
+}
+
+.bsp-chapter-item.active {
+  background: rgba(6, 182, 212, 0.16);
+  border-color: rgba(6, 182, 212, 0.45);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.bsp-chapter-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.bsp-chapter-item.active .bsp-chapter-num {
+  background: #06b6d4;
+  color: #04131d;
+}
+
+/* Main Stage */
+.bsp-stage {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bsp-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.bsp-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #3b82f6);
+  transition: width 0.25s ease;
+}
+
+.bsp-step-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bsp-step-pill {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #22d3ee;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.bsp-step-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+#bsp-demo-panel.theater .bsp-step-title {
+  font-size: 22px;
+}
+
+.bsp-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.bsp-role-label {
+  color: var(--demo-muted);
+  font-weight: 600;
+}
+
+.bsp-role-chip {
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+/* Preview Frame */
+.bsp-preview-box {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--demo-border);
+  background: #060b16;
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#bsp-demo-panel.theater .bsp-preview-box {
+  min-height: 320px;
+  max-height: 46vh;
+}
+
+.bsp-preview-box img {
+  width: 100%;
+  height: 100%;
+  max-height: 230px;
+  object-fit: contain;
+  display: block;
+}
+
+#bsp-demo-panel.theater .bsp-preview-box img {
+  max-height: 46vh;
+}
+
+.bsp-feature-card-visual {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: radial-gradient(circle at top right, rgba(6, 182, 212, 0.18), transparent 60%), #0d1629;
+}
+
+.bsp-visual-badge {
+  font-size: 28px;
+}
+
+.bsp-visual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.bsp-visual-tile {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--demo-border);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+/* Voice Equalizer & Caption Box */
+.bsp-caption-box {
+  background: var(--demo-surface-2);
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.bsp-caption-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: #22d3ee;
+  font-weight: 700;
+}
+
+.bsp-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+
+.bsp-eq span {
+  width: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: #22d3ee;
+  transition: height 0.15s;
+}
+
+.bsp-eq.speaking span:nth-child(1) { animation: bspEq 0.6s infinite ease-in-out; }
+.bsp-eq.speaking span:nth-child(2) { animation: bspEq 0.45s 0.12s infinite ease-in-out; }
+.bsp-eq.speaking span:nth-child(3) { animation: bspEq 0.55s 0.24s infinite ease-in-out; }
+.bsp-eq.speaking span:nth-child(4) { animation: bspEq 0.5s 0.08s infinite ease-in-out; }
+
+@keyframes bspEq {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+
+.bsp-caption-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e2e8f0;
+}
+
+/* Step-by-Step How-To Bullets */
+.bsp-steps-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+/* Footer Controls */
+.bsp-demo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--demo-surface);
+  border-top: 1px solid var(--demo-border);
+  flex-wrap: wrap;
+}
+
+.bsp-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bsp-btn {
+  border: 1px solid var(--demo-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--demo-text);
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bsp-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bsp-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.bsp-btn-primary {
+  background: linear-gradient(135deg, #06b6d4, #2563eb);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.bsp-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.bsp-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--demo-muted);
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  #bsp-demo-panel.theater .bsp-chapter-list {
+    display: none;
+  }
+  #bsp-demo-panel.theater.show-chapters .bsp-chapter-list {
+    display: block;
+    position: absolute;
+    inset: 105px 0 60px 0;
+    width: 100%;
+    z-index: 5;
+  }
+}

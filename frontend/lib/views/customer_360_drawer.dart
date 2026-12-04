@@ -5,6 +5,7 @@ import '../services/location_service.dart';
 import '../services/storage.dart';
 import '../services/url_launcher.dart';
 import '../theme/app_tokens.dart';
+import '../l10n/app_strings.dart';
 import '../widgets/app_feedback.dart';
 import 'form_filler_dialog.dart';
 import '../widgets/audit_photo_gallery.dart';
@@ -258,6 +259,282 @@ class _Customer360ContentState extends State<_Customer360Content> {
         },
       ),
     );
+  }
+
+  Future<void> _openCollectPaymentDialog(Map<String, dynamic> chiller) async {
+    final chillerCode = (chiller['chillerCode'] ?? '').toString().trim();
+    final customerCode = (chiller['customerCode'] ?? chillerCode).toString().trim();
+    final customerName = (chiller['customerName'] ?? chillerCode).toString().trim();
+
+    List<Map<String, dynamic>> openInvoices = [];
+    try {
+      final invRes = await ApiService.fetchInvoices(chillerCode: chillerCode);
+      openInvoices = (invRes['invoices'] as List<dynamic>? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .where((inv) => inv['status'] != 'paid' && _toDouble(inv['remainingAmount']) > 0)
+          .toList();
+    } catch (_) {
+      openInvoices = [];
+    }
+
+    if (!mounted) return;
+
+    String? selectedInvoiceId = openInvoices.isNotEmpty ? openInvoices.first['id']?.toString() : null;
+    String paymentMethod = 'cash';
+    final amountController = TextEditingController(
+      text: openInvoices.isNotEmpty ? _toDouble(openInvoices.first['remainingAmount']).toStringAsFixed(2) : '',
+    );
+    final chequeNoController = TextEditingController();
+    final bankNameController = TextEditingController();
+    final maturityController = TextEditingController(
+      text: DateTime.now().add(const Duration(days: 30)).toIso8601String().substring(0, 10),
+    );
+    final notesController = TextEditingController();
+    bool isSubmitting = false;
+    String? dialogError;
+
+    await showDialog(
+      context: context,
+      builder: (dCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final isCheque = paymentMethod == 'cheque';
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1E293B),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              title: Row(
+                children: [
+                  const Icon(Icons.payments_outlined, color: Color(0xFF10B981), size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Collect Payment', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text('$customerName ($chillerCode)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 400,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (dialogError != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFEF4444)),
+                          ),
+                          child: Text(dialogError!, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        ),
+                      DropdownButtonFormField<String?>(
+                        value: selectedInvoiceId,
+                        isExpanded: true,
+                        dropdownColor: const Color(0xFF0F172A),
+                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                        decoration: const InputDecoration(
+                          labelText: 'Open Invoice (Optional — FIFO if none)',
+                          labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Auto-Allocate FIFO (Oldest Open Invoice)'),
+                          ),
+                          ...openInvoices.map((inv) {
+                            final invId = inv['id']?.toString();
+                            final invNum = inv['invoiceNumber']?.toString() ?? invId ?? '';
+                            final rem = _toDouble(inv['remainingAmount']).toStringAsFixed(2);
+                            return DropdownMenuItem<String?>(
+                              value: invId,
+                              child: Text('$invNum — Due: $rem EGP', overflow: TextOverflow.ellipsis),
+                            );
+                          }),
+                        ],
+                        onChanged: (val) {
+                          setDialogState(() {
+                            selectedInvoiceId = val;
+                            if (val != null) {
+                              final picked = openInvoices.where((i) => i['id']?.toString() == val).toList();
+                              if (picked.isNotEmpty) {
+                                amountController.text = _toDouble(picked.first['remainingAmount']).toStringAsFixed(2);
+                              }
+                            }
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        decoration: const InputDecoration(
+                          labelText: 'Collection Amount (EGP)',
+                          labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        value: paymentMethod,
+                        dropdownColor: const Color(0xFF0F172A),
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        decoration: const InputDecoration(
+                          labelText: 'Payment Method',
+                          labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                          DropdownMenuItem(value: 'cheque', child: Text('Cheque / PDC')),
+                          DropdownMenuItem(value: 'bank_transfer', child: Text('Bank Transfer')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setDialogState(() => paymentMethod = val);
+                        },
+                      ),
+                      if (isCheque) ...[
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: chequeNoController,
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          decoration: const InputDecoration(
+                            labelText: 'Cheque Number *',
+                            labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: bankNameController,
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          decoration: const InputDecoration(
+                            labelText: 'Bank Name *',
+                            labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                            hintText: 'e.g. CIB Egypt, NBE, QNB',
+                            hintStyle: TextStyle(color: Colors.white30, fontSize: 12),
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: maturityController,
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          decoration: const InputDecoration(
+                            labelText: 'Maturity Date (YYYY-MM-DD) *',
+                            labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: notesController,
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        decoration: const InputDecoration(
+                          labelText: 'Notes (Optional)',
+                          labelStyle: TextStyle(color: Colors.white60, fontSize: 12),
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.of(dCtx).pop(),
+                  child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+                ),
+                ElevatedButton.icon(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final amt = double.tryParse(amountController.text.trim()) ?? 0;
+                          if (amt <= 0) {
+                            setDialogState(() => dialogError = 'Enter a valid positive amount.');
+                            return;
+                          }
+                          if (isCheque &&
+                              (chequeNoController.text.trim().isEmpty ||
+                                  bankNameController.text.trim().isEmpty ||
+                                  maturityController.text.trim().isEmpty)) {
+                            setDialogState(() => dialogError = 'Cheque number, bank name, and maturity date are required.');
+                            return;
+                          }
+                          setDialogState(() {
+                            isSubmitting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            final res = await ApiService.recordCollection(
+                              chillerCode: chillerCode,
+                              customerCode: customerCode,
+                              customerName: customerName,
+                              amount: amt,
+                              paymentMethod: paymentMethod,
+                              invoiceId: selectedInvoiceId,
+                              chequeNumber: isCheque ? chequeNoController.text.trim() : null,
+                              bankName: isCheque ? bankNameController.text.trim() : null,
+                              maturityDate: isCheque ? maturityController.text.trim() : null,
+                              notes: notesController.text.trim(),
+                            );
+                            final receipt = res['collection']?['receiptNumber']?.toString() ?? 'Recorded';
+                            if (dCtx.mounted) Navigator.of(dCtx).pop();
+                            if (mounted) {
+                              _load360();
+                              AppToast.show(
+                                context,
+                                type: AppToastType.success,
+                                message: isCheque
+                                    ? 'PDC Cheque recorded (Pending) — Receipt $receipt'
+                                    : 'Payment of ${amt.toStringAsFixed(2)} EGP collected — Receipt $receipt',
+                              );
+                            }
+                          } catch (e) {
+                            setDialogState(() {
+                              isSubmitting = false;
+                              dialogError = e.toString().replaceFirst('Exception: ', '');
+                            });
+                          }
+                        },
+                  icon: isSubmitting
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                      : const Icon(Icons.check_circle_outline, size: 16, color: Colors.black),
+                  label: Text(
+                    isSubmitting ? 'Saving...' : 'Confirm Collection',
+                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    amountController.dispose();
+    chequeNoController.dispose();
+    bankNameController.dispose();
+    maturityController.dispose();
+    notesController.dispose();
   }
 
   @override
@@ -520,21 +797,214 @@ class _Customer360ContentState extends State<_Customer360Content> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => _openCollectPaymentDialog(chiller),
+                icon: const Icon(Icons.payments_outlined, color: Color(0xFF10B981), size: 17),
+                label: Text(AppStrings.tr(context, 'field_collect_payment'), style: const TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 12)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFF10B981)),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: () => _openGoogleMaps(lat, lng),
                 icon: const Icon(Icons.directions, color: Color(0xFF4285F4), size: 18),
                 label: const Text('Maps', style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.bold)),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Color(0xFF4285F4)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openRtvReturnDialog(chiller),
+                  icon: const Icon(Icons.assignment_return_outlined, color: Color(0xFFF59E0B), size: 16),
+                  label: Text(AppStrings.tr(context, 'field_returns_rtv'), style: const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.bold, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFF59E0B)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openNoOrderDialog(chiller),
+                  icon: const Icon(Icons.store_mall_directory_outlined, color: Color(0xFFEF4444), size: 16),
+                  label: Text(AppStrings.tr(context, 'field_no_order'), style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFEF4444)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+
+  Future<void> _openRtvReturnDialog(Map<String, dynamic> chiller) async {
+    final code = (chiller['chiller_code'] ?? chiller['chillerCode'] ?? '').toString().trim();
+    final name = (chiller['customer_name'] ?? chiller['customerName'] ?? code).toString().trim();
+    final skuCtrl = TextEditingController(text: 'BEV-COLA-330');
+    final qtyCtrl = TextEditingController(text: '1');
+    String uom = 'pack';
+    String reason = 'expired';
+    String condition = 'bad';
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: const Color(0xFF111C33),
+          title: Text(AppStrings.tr(context, 'field_returns_rtv'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: skuCtrl, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'SKU Code', labelStyle: TextStyle(color: Colors.white70))),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: TextField(controller: qtyCtrl, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Qty', labelStyle: TextStyle(color: Colors.white70)))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: uom,
+                      dropdownColor: const Color(0xFF111C33),
+                      style: const TextStyle(color: Colors.white),
+                      items: const [
+                        DropdownMenuItem(value: 'piece', child: Text('Piece')),
+                        DropdownMenuItem(value: 'pack', child: Text('Pack')),
+                        DropdownMenuItem(value: 'case', child: Text('Case')),
+                      ],
+                      onChanged: (v) => setDlg(() => uom = v ?? 'pack'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: reason,
+                dropdownColor: const Color(0xFF111C33),
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(labelText: 'Return Reason', labelStyle: TextStyle(color: Colors.white70)),
+                items: const [
+                  DropdownMenuItem(value: 'expired', child: Text('Expired (Quarantine)')),
+                  DropdownMenuItem(value: 'damaged', child: Text('Damaged (Quarantine)')),
+                  DropdownMenuItem(value: 'good_return', child: Text('Good Return')),
+                ],
+                onChanged: (v) => setDlg(() {
+                  reason = v ?? 'expired';
+                  condition = reason == 'good_return' ? 'good' : 'bad';
+                }),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: saving ? null : () async {
+                final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+                if (qty <= 0 || skuCtrl.text.trim().isEmpty) return;
+                setDlg(() => saving = true);
+                try {
+                  final res = await ApiService.submitSalesReturn(
+                    chillerCode: code,
+                    customerName: name,
+                    items: [{'skuCode': skuCtrl.text.trim(), 'uom': uom, 'qty': qty, 'reasonCode': reason, 'stockCondition': condition}],
+                  );
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (mounted) {
+                    final cn = res['creditNote']?['creditNoteNumber']?.toString() ?? 'Recorded';
+                    AppToast.show(context, 'RTV Credit Note $cn created', type: AppToastType.success);
+                  }
+                } catch (e) {
+                  setDlg(() => saving = false);
+                  if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                }
+              },
+              child: Text(saving ? 'Saving...' : 'Submit RTV'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNoOrderDialog(Map<String, dynamic> chiller) async {
+    final code = (chiller['chiller_code'] ?? chiller['chillerCode'] ?? '').toString().trim();
+    final name = (chiller['customer_name'] ?? chiller['customerName'] ?? code).toString().trim();
+    String reason = 'shop_closed';
+    final notesCtrl = TextEditingController();
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: const Color(0xFF111C33),
+          title: Text(AppStrings.tr(context, 'field_no_order'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: reason,
+                dropdownColor: const Color(0xFF111C33),
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(labelText: 'Reason', labelStyle: TextStyle(color: Colors.white70)),
+                items: const [
+                  DropdownMenuItem(value: 'shop_closed', child: Text('Shop Closed')),
+                  DropdownMenuItem(value: 'owner_absent', child: Text('Owner Absent')),
+                  DropdownMenuItem(value: 'overstocked', child: Text('Overstocked')),
+                  DropdownMenuItem(value: 'price_objection', child: Text('Price Objection')),
+                ],
+                onChanged: (v) => setDlg(() => reason = v ?? 'shop_closed'),
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: notesCtrl, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Notes (optional)', labelStyle: TextStyle(color: Colors.white70))),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: saving ? null : () async {
+                setDlg(() => saving = true);
+                try {
+                  await ApiService.logNoOrder(
+                    chillerCode: code,
+                    customerName: name,
+                    reasonCode: reason,
+                    notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
+                    qrCodeScanned: code,
+                  );
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (mounted) AppToast.show(context, 'No-Order visit logged ($reason)', type: AppToastType.success);
+                } catch (e) {
+                  setDlg(() => saving = false);
+                  if (mounted) AppToast.show(context, e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);
+                }
+              },
+              child: Text(saving ? 'Saving...' : 'Log No-Order'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

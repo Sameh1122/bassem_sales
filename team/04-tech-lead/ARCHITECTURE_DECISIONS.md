@@ -35,6 +35,9 @@ The Bassem Sales Platform (`v2.5.0`) has proven product-market fit for FMCG chil
 | **ADR-008** | 2026-11-19 | Hierarchical Sales RBAC, Dashboard Analytics & Technician Condition Updates | `api/middleware/auth.js`, `api/services/storage.js`, `api/services/chillerHelpers.js`, `api/routes/*` | Accepted |
 | **ADR-009** | 2026-11-19 | P6 (`v2.7.0`): Offline-First Delta Sync, 100m GPS Geofencing, Geo-Stamped Photos & Audit Export | `api/routes/sync.js`, `api/routes/forms.js`, `api/routes/chillers.js`, `api/services/storage.js`, Flutter Client | Accepted |
 | **ADR-010** | 2026-11-19 | `v4.0` (Sprints 12–15): Next-Level BI, Predictive Analytics & 360° Control Tower Architecture | `api/routes/analytics.js`, `api/services/analyticsEngine.js`, `api/services/storage.js`, Flutter BI Canvas | Accepted (Sprint 12) / Proposed (S13–15) |
+| **ADR-011** | 2026-11-19 | `v4.1`–`v4.4` (Sprints 13–16): Medallion Data Lakehouse, 360° Sales Productivity & Field Workforce | `backend/services/dataLake.js`, `backend/routes/datalake.js`, `backend/routes/workforce.js`, `backend/routes/orders.js` | Accepted |
+| **ADR-012** | 2026-11-20 | `v5.0` (Sprints 17–19): Configurable Approval Workflow Engine, Asset Procurement Lifecycle & Zero-Training UX | `backend/routes/workflows.js`, `backend/routes/procurement.js`, `backend/services/workflowHelpers.js` | Accepted |
+| **ADR-014** | 2026-12-03 | `v6.0` (`SPR-32`–`SPR-37`): Enterprise FMCG Commercial Data Model, Locked Pricing, Van-Stock Ledger, PJP Beat Engine & Gross-to-Net Waterfall | `backend/routes/catalog.js`, `orders.js`, `finance.js`, `pjp.js`, `vanSales.js`, `promotions.js`, `sync.js`, `backend/services/analyticsEngine.js`, `dataLake.js`, `syncOperations.js` | Accepted |
 
 ---
 
@@ -527,6 +530,538 @@ The Bassem Sales Platform (`v2.5.0`) has proven product-market fit for FMCG chil
      - **Commercial & Customer 360° Control Tower (Sprint 15):**
        - Extend outlet profile with `customer_credit_profiles` (`creditLimit`, `outstandingBalance`, `dsoDays`, `agingBuckets: { d0_30, d31_60, d61_90, d90_plus }`, `orderCadenceDays`) and automated `credit_hold` / `restock_upsell` Next Best Actions unified inside `GET /api/chillers/:id/360`.
 - **Consequences:** Unblocks immediate Sprint 12 development with exact, backward-compatible REST contracts on the existing `api/routes/` + `chillerHelpers.js` foundation, while establishing a clean migration path to PostGIS hexbins, Redis caching, and full 360° ERP/CALM ledgers in Sprints 13–15.
+
+---
+
+### ADR-011: Medallion Data Lakehouse (Bronze/Silver/Gold), 360° Sales Productivity & Daily Operations Ecosystem (`v4.1` / Sprints 13–16)
+- **Context:** With `ADR-010` establishing the BI & Control Tower layer, the platform still computes KPIs directly over mutable `dbStore.chillers` and `dbStore.form_responses` arrays without an immutable event lineage, entity deduplication, or pre-aggregated workforce/asset marts. To scale into a #1 enterprise FMCG sales & field-operations platform across Sprints 13–16, we need a **Medallion Data Lakehouse (Bronze → Silver → Gold)** inside `dbStore` (`ensureSyncStoreFields`) that powers real-time **360° Sales Productivity Scorecards**, **Daily Shift Operations**, **In-Visit Order/OOS Capture**, **Coaching & Commissions**, **Geospatial Heatmaps**, and **Self-Service Mart Queries**, while mapping 1:1 to PostgreSQL/PostGIS (`ADR-002`) and Redis (`ADR-003`).
+- **Decision:**
+
+  1. **Medallion Data Lakehouse Architecture (`api/services/dataLake.js`, `api/routes/datalake.js`)**
+     - **Store Initialization (`ensureSyncStoreFields` in `api/services/storage.js`):**
+       - `dbStore.lake_bronze`: `[]` (append-only immutable event/batch log, capped/archived on Postgres migration).
+       - `dbStore.lake_silver`: `{ master_outlets: [], master_chillers: [], master_reps: [], lastMaterializedAt: null }`
+       - `dbStore.lake_gold`: `{ gold_rep_productivity: [], gold_branch_performance: [], gold_asset_lifecycle: [], lastMaterializedAt: null }`
+       - `dbStore.shift_logs`: `[]`, `dbStore.orders`: `[]`, `dbStore.coaching_notes`: `[]`
+     - **Bronze Layer (`dbStore.lake_bronze`):**
+       - Immutable, append-only ingestion log (`appendBronzeEvent({ eventType, source, schemaVersion, payload, actorUserId, idempotencyKey })`).
+       - Supported `eventType` values: `'excel_row'`, `'audit_event'`, `'shift_event'`, `'order_event'`, `'condition_event'`, `'coaching_event'`.
+       - Standard envelope:
+         ```json
+         {
+           "eventId": "brz_1763571914000_a1b2c3",
+           "eventType": "shift_event",
+           "source": "api/workforce/shifts",
+           "schemaVersion": "1.0.0",
+           "ingestedAt": "2026-11-19T17:05:14.000Z",
+           "actorUserId": 2,
+           "idempotencyKey": "shift_2_2026-11-19_start",
+           "payload": {}
+         }
+         ```
+       - Deduplicates on `idempotencyKey` when provided; never mutates or deletes existing Bronze records.
+     - **Silver Layer (`dbStore.lake_silver` — Cleansed & Conformed Master Entities):**
+       - `master_outlets`: Deduplicated by normalized `(customerName + branch)` / `outletKey`; tracks `outletKey`, `customerName`, `branch`, `district`, `lat`, `lng`, `chillerCodes[]`, `totalYtdRevenue`, `completenessFlags: { hasGps, hasDistrict, hasActiveChiller, completenessScore }`.
+       - `master_chillers`: Deduplicated by `chillerCode` (uppercase trimmed); merges latest `dbStore.chillers` + `lake_bronze` `'excel_row'` / `'condition_event'` updates; attaches `normalizedCondition`, `efficiencyBucket`, `ytdRevenue`, `completenessFlags: { hasGps, hasCondition, hasEfficiency, hasAssignee, completenessScore }`.
+       - `master_reps`: Conformed from `dbStore.users` (`role === 'agent'`) + `dbStore.agents`; tracks `agentId`, `userId`, `name`, `branch`, `assignedChillerCount`, `completenessFlags: { hasBranch, hasAssignments, completenessScore }`.
+     - **Gold Layer (`dbStore.lake_gold` — Materialized 360° Marts):**
+       - `gold_rep_productivity`: Per-rep metrics (`agentId`, `agentName`, `branch`, `plannedVisits`, `actualVisits`, `routeAdherencePct`, `strikeRatePct`, `revenuePerVisit`, `geofenceCompliancePct`, `avgMinutesPerVisit`, `shiftStatus`, `coachingCount`, `productivityScore`, `updatedAt`).
+       - `gold_branch_performance`: Per-branch rollup (`branch`, `repCount`, `chillerCount`, `totalYtdRevenue`, `avgAchievementPct`, `routeAdherencePct`, `geofenceCompliancePct`, `maintenanceBacklogCount`, `avgProductivityScore`, `updatedAt`).
+       - `gold_asset_lifecycle`: Per-chiller operational & financial mart (`chillerCode`, `outletKey`, `branch`, `normalizedCondition`, `ytdRevenue`, `visitCount`, `lastVisitAt`, `openTicketCount`, `maintenanceEventsCount`, `healthScore`, `updatedAt`).
+
+  2. **Sprint 13 API Contracts (Immediate Implementation Scope)**
+     - **A. Lakehouse Summary: `GET /api/datalake/summary`**
+       - **Auth & Scope:** `requireAuth` + `requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` + `await ensureFreshCloudSync()`.
+         - `owner` / `admin` / `regional_manager`: global lakehouse counts and lineage.
+         - `supervisor`: Silver/Gold counts filtered to `req.user.branch` and `supervised_agent_ids` (`scope: 'supervisor'`), while `schemaHealth` reflects global store schema integrity.
+       - **Response (`200 OK`):**
+         ```json
+         {
+           "success": true,
+           "scope": "global",
+           "bronze": {
+             "totalEvents": 1420,
+             "byEventType": {
+               "excel_row": 980,
+               "audit_event": 310,
+               "shift_event": 85,
+               "order_event": 0,
+               "condition_event": 45
+             },
+             "latestIngestedAt": "2026-11-19T17:05:14.000Z"
+           },
+           "silver": {
+             "master_outlets": 412,
+             "master_chillers": 520,
+             "master_reps": 18,
+             "avgCompletenessScore": 91.4,
+             "lastMaterializedAt": "2026-11-19T17:00:00.000Z"
+           },
+           "gold": {
+             "gold_rep_productivity": 18,
+             "gold_branch_performance": 6,
+             "gold_asset_lifecycle": 520,
+             "lastMaterializedAt": "2026-11-19T17:00:00.000Z"
+           },
+           "lineage": {
+             "freshnessStatus": "fresh",
+             "staleAfterMinutes": 60,
+             "minutesSinceMaterialization": 5
+           },
+           "schemaHealth": {
+             "status": "healthy",
+             "schemaVersion": "1.0.0",
+             "invalidRecords": 0,
+             "warnings": []
+           }
+         }
+         ```
+     - **B. Materialize Silver & Gold Marts: `POST /api/datalake/materialize`**
+       - **Auth:** `requireAdmin` (`owner`, `admin`, `regional_manager`) + `await ensureFreshCloudSync()`.
+       - **Request Body (optional):** `{ "layers": ["silver", "gold"], "backfillFromStore": true }` (defaults to rebuilding both Silver and Gold; if `backfillFromStore !== false` and `lake_bronze` lacks baseline snapshots, seeds initial Bronze events idempotently from current `dbStore.chillers`, `dbStore.form_responses`, and `dbStore.shift_logs`).
+       - **Persistence:** Calls `saveDbStore(dbStore)` after materialization.
+       - **Response (`200 OK`):**
+         ```json
+         {
+           "success": true,
+           "materializedAt": "2026-11-19T17:05:14.000Z",
+           "durationMs": 42,
+           "counts": {
+             "bronze": 1420,
+             "silver": { "master_outlets": 412, "master_chillers": 520, "master_reps": 18 },
+             "gold": { "gold_rep_productivity": 18, "gold_branch_performance": 6, "gold_asset_lifecycle": 520 }
+           }
+         }
+         ```
+     - **C. 360° Sales Productivity Scorecard: `GET /api/productivity/360`**
+       - **Auth & Role Scoping:** `requireAuth` + `await ensureFreshCloudSync()`.
+         - `agent`: forced to own `req.user.agentId` (`403` if querying another `agentId`).
+         - `supervisor`: scoped to `supervised_agent_ids` / `req.user.branch`.
+         - `owner` / `admin` / `regional_manager`: global, optionally filtered by `branch` or `agentId`.
+       - **Query Params:** `?date=YYYY-MM-DD` (default: today UTC), `?branch=<name>`, `?agentId=<id>`.
+       - **KPI Definitions (deterministic from `dbStore` + `lake_gold`):**
+         - `plannedVisits`: count of chillers/outlets assigned to the rep (or daily route target).
+         - `actualVisits`: count of unique `chillerCode` form responses submitted by rep in the active window.
+         - `routeAdherencePct`: `plannedVisits > 0 ? round((actualVisits / plannedVisits) * 100, 1) : 0` (capped at `100` for score weighting).
+         - `strikeRatePct`: `%` of `actualVisits` that resulted in an order (`dbStore.orders`) or `'accepted'`/`'submitted'` productive audit with positive YTD/invoice activity (`0` if `actualVisits === 0`).
+         - `revenuePerVisit`: `actualVisits > 0 ? round(attributedYtdOrPeriodRevenue / actualVisits, 2) : 0`.
+         - `geofenceCompliancePct`: `%` of `actualVisits` with valid GPS where `checkInDistanceM <= 100` (`null` or `0` if no GPS check-ins).
+         - `avgMinutesPerVisit`: mean duration (minutes) between shift/visit check-in and submission (`0` if unavailable).
+         - `shiftStatus`: `'not_started' | 'active' | 'completed'` derived from `dbStore.shift_logs` for `date`.
+         - `coachingCount`: count of `dbStore.coaching_notes` for the rep.
+         - `productivityScore`: weighted `0–100` composite: `0.35 * min(routeAdherencePct, 100) + 0.25 * strikeRatePct + 0.25 * geofenceCompliancePct + 0.15 * (shiftStatus !== 'not_started' ? 100 : 0)`.
+       - **Response (`200 OK`):**
+         ```json
+         {
+           "success": true,
+           "date": "2026-11-19",
+           "summary": {
+             "repCount": 2,
+             "avgProductivityScore": 84.5,
+             "avgRouteAdherencePct": 88.0,
+             "avgGeofenceCompliancePct": 92.5,
+             "activeShifts": 1
+           },
+           "reps": [
+             {
+               "agentId": 1,
+               "agentName": "أمنية",
+               "branch": "CE",
+               "plannedVisits": 25,
+               "actualVisits": 22,
+               "routeAdherencePct": 88.0,
+               "strikeRatePct": 77.3,
+               "revenuePerVisit": 4250.5,
+               "geofenceCompliancePct": 95.5,
+               "avgMinutesPerVisit": 18.4,
+               "shiftStatus": "active",
+               "coachingCount": 2,
+               "productivityScore": 89.0
+             }
+           ],
+           "branches": [
+             {
+               "branch": "CE",
+               "repCount": 2,
+               "plannedVisits": 50,
+               "actualVisits": 41,
+               "routeAdherencePct": 82.0,
+               "geofenceCompliancePct": 92.5,
+               "avgProductivityScore": 84.5
+             }
+           ]
+         }
+         ```
+     - **D. Daily Workforce Shifts: `POST /api/workforce/shifts` & `GET /api/workforce/shifts`**
+       - **Auth:** `requireAuth` + `await ensureFreshCloudSync()`.
+       - **`POST /api/workforce/shifts`** (Start or End Shift):
+         - **Request Body:**
+           ```json
+           {
+             "action": "start",
+             "lat": 30.0444,
+             "lng": 31.2357,
+             "odometerKm": 45120,
+             "notes": "Morning route start - Nasr City"
+           }
+           ```
+         - **Validation:** `action` MUST be `'start'` or `'end'` (`400` otherwise). Reject duplicate `'start'` if an open shift already exists for today (`409 Conflict`), and reject `'end'` if no active shift exists (`400 Bad Request`).
+         - **Side Effects:** Updates/creates record in `dbStore.shift_logs`, appends `'shift_event'` to `dbStore.lake_bronze`, triggers lightweight Gold rep productivity refresh, and calls `saveDbStore(dbStore)`.
+         - **End-of-Day Summary (`action: 'end'`):** Computes `durationMinutes`, `distanceKm` (`endOdometerKm - startOdometerKm` if both provided), `visitsCompletedToday`, and `geofenceComplianceTodayPct`, returning `{ success: true, shift: { ... }, eodSummary: { ... } }` (`201 Created` on `start`, `200 OK` on `end`).
+       - **`GET /api/workforce/shifts`** (Shift History & Active Status):
+         - **Query Params:** `?date=YYYY-MM-DD`, `?agentId=<id>`, `?branch=<name>`, `?status=active|completed`.
+         - **Role Scoping:** `agent`/`technician` see own shifts only; `supervisor` sees `supervised_agent_ids`/branch; `ADMIN_ROLES` see all.
+         - **Response (`200 OK`):** `{ success: true, total: <n>, activeShift: <object|null>, shifts: [...] }`.
+
+  3. **Sprints 14–16 Blueprint (`v4.2` – `v4.4` Roadmap)**
+     - **Sprint 14 — In-Visit Order & SKU OOS Capture (`POST /api/orders`, `GET /api/orders`):**
+       - Capture line-item SKU orders (`skuCode`, `qty`, `unitPrice`) and Out-of-Stock (`oosSkus[]`) flags during chiller visits, linked to `chillerCode` + `formResponseId`.
+       - Appends `'order_event'` to `lake_bronze`, updates `strikeRatePct` and `revenuePerVisit` in `gold_rep_productivity`, and feeds restock alerts into `analyticsEngine` exceptions.
+     - **Sprint 15 — Supervisor Coaching & Commission Calculator (`POST /api/workforce/coaching`, `GET /api/workforce/commissions`):**
+       - `POST /api/workforce/coaching` (`requireRoles('owner', 'admin', 'regional_manager', 'supervisor')`): logs 1:1 coaching notes (`agentId`, `topic`, `actionItem`, `dueDate`) into `dbStore.coaching_notes` + `lake_bronze` (`'coaching_event'`), incrementing `coachingCount` in `gold_rep_productivity`.
+       - `GET /api/workforce/commissions` (`requireAuth`, role-scoped): applies configurable attainment brackets (`<80%: 0x`, `80–99%: 1.0x`, `100–114%: 1.25x`, `>=115%: 1.5x`) modulated by `geofenceCompliancePct` gate (`>=85%`) to compute projected monthly payout.
+     - **Sprint 16 — Geospatial Heatmaps & Self-Service Mart Query Builder:**
+       - `GET /api/analytics/heatmap?metric=revenue|density|gaps` (`requireAuth`, territory-scoped): `0.01°` (`~1.1km`) grid binning over `silver.master_chillers` in `dbStore`, upgrading to PostGIS `ST_HexagonGrid` + Redis 5-min cache (`ADR-002` / `ADR-003`).
+       - `POST /api/datalake/query` (`requireRoles('owner', 'admin', 'regional_manager', 'supervisor')`): declarative JSON query builder (`{ mart: 'gold_rep_productivity' | 'gold_branch_performance' | 'gold_asset_lifecycle', select: [...], filters: {...}, sortBy, limit }`) with strict column allowlists (no arbitrary JS/SQL eval) and CSV/JSON export.
+- **Consequences:** Establishes an immutable audit-grade Medallion Data Lakehouse in `dbStore` with zero new infrastructure dependencies for Sprint 13, delivers exact API contracts for `datalake`, `productivity/360`, and `workforce/shifts`, and provides a clean 1:1 migration path to PostgreSQL/PostGIS (`ADR-002`) and Redis (`ADR-003`) across Sprints 14–16.
+
+---
+
+### ADR-012: Configurable Approval Workflow Engine, End-to-End Asset Procurement Lifecycle & Zero-Training Descriptive UX (`v5.0` / Sprints 17–19)
+- **Context:** With `ADR-011` delivering the Medallion Data Lakehouse, 360° Sales Productivity, and daily field operations (`v4.1`–`v4.5`), Bassem Sales Platform still lacks native upstream **CapEx Procurement & Asset Lifecycle** (Requisition → Approval → PO → Serialized Goods Receipt → Warehouse Pool → Field Deployment) and a **Configurable Approval & Workflow Engine**. As defined in PO's [`VISION_AND_ROADMAP.md` §12](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/team/01-product-owner/VISION_AND_ROADMAP.md#L337-L424) and UI/UX's [`DESIGN_NOTES.md` §13](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/team/03-ui-ux/DESIGN_NOTES.md#L1104-L1287), `v5.0` (Sprints 17–19) must deliver SAP/Oracle-grade governance and asset tracking wrapped in zero-training, plain-English guided UX.
+- **Decision:**
+
+  1. **Store Initialization & Lakehouse Integration (`api/services/storage.js`, `api/services/dataLake.js`)**
+     - **`ensureSyncStoreFields(store)` & `loadDbStore()` additions:**
+       - `dbStore.workflow_rules`: `[]` — configurable `If → Then` approval routing rules.
+       - `dbStore.approval_requests`: `[]` — active & historical approval instances with SLA timers and stage history.
+       - `dbStore.delegations`: `[]` — date-bounded Out-of-Office proxy delegations.
+       - `dbStore.procurement_requisitions`: `[]` — end-to-end PR → PO → GR → Deployment records.
+     - **Bronze Event Types (`appendBronzeEvent`):**
+       - `'workflow_event'`: rule creation/updates, approval decisions (`approve`/`reject`), SLA breaches, and proxy delegation changes.
+       - `'procurement_event'`: requisition creation, PO issuance, serialized Goods Receipt (`serialNumbers[]`), and warehouse-to-field chiller deployment.
+
+  2. **Approval & Workflow Engine (`api/routes/workflows.js`, mounted at `/api/workflows` in `api/index.js`)**
+     - **A. Configurable Approval Rules: `GET /api/workflows/rules` & `POST /api/workflows/rules`**
+       - **Auth:** `requireAdmin` (`owner`, `admin`, `regional_manager`) + `await ensureFreshCloudSync()`.
+       - **`GET /api/workflows/rules`:**
+         - Query params: `?requestType=procurement|relocation|scrap|budget_override`, `?branch=<name>`, `?activeOnly=true|false`.
+         - Response (`200 OK`): `{ success: true, total: <n>, rules: [...] }`.
+       - **`POST /api/workflows/rules`:**
+         - Request Body:
+           ```json
+           {
+             "name": "Regional CapEx > $5,000",
+             "requestType": "procurement",
+             "branch": "*",
+             "requesterRole": "*",
+             "minAmount": 5000,
+             "maxAmount": null,
+             "approverRoles": ["regional_manager", "owner"],
+             "mode": "serial",
+             "slaHours": 24,
+             "escalationRole": "owner",
+             "isActive": true
+           }
+           ```
+         - Validation: `name`, `requestType`, and non-empty `approverRoles[]` are required (`400 Bad Request` otherwise); `mode` defaults to `'serial'` (`'serial' | 'parallel'`); `slaHours` defaults to `24`.
+         - Side Effects: Persists rule in `dbStore.workflow_rules`, appends `'workflow_event'` (`action: 'rule_created'`) to `dbStore.lake_bronze`, calls `saveDbStore(dbStore)`.
+         - Response (`201 Created`): `{ success: true, rule: { id, ... } }`.
+     - **B. My Pending Approvals Inbox: `GET /api/workflows/approvals`**
+       - **Auth & Scoping:** `requireAuth` + `await ensureFreshCloudSync()`.
+         - Returns approvals scoped to caller's `req.user.role`, `req.user.branch` (non-admin roles restricted to own branch), **or** any active date-bounded proxy delegation (`dbStore.delegations` where `delegateUserId === req.user.id`, `isActive === true`, and `startDate <= now <= endDate` matching the request category).
+         - Query params: `?status=pending|approved|rejected|all` (default `'pending'`), `?requestType=<type>`, `?includeMine=true|false`.
+         - Enriches each item with live SLA fields: `slaDeadlineAt`, `slaRemainingMinutes`, `slaStatus` (`'on_track' | 'warning' | 'breached'`, where `'warning'` is `<= 25%` SLA remaining), `isDelegatedToMe`, `delegatedFromUserId`.
+         - Response (`200 OK`):
+           ```json
+           {
+             "success": true,
+             "total": 1,
+             "counts": { "pending": 1, "warning": 0, "breached": 0 },
+             "approvals": [
+               {
+                 "id": "apr_1763580000_a1b2",
+                 "requestType": "procurement",
+                 "entityId": "pr_1763580000_x9y8",
+                 "requesterUserId": 5,
+                 "requesterName": "Omar Hassan",
+                 "branch": "CE",
+                 "totalAmount": 6200,
+                 "status": "pending",
+                 "currentStageIndex": 0,
+                 "stages": [{ "role": "regional_manager", "status": "pending" }],
+                 "slaDeadlineAt": "2026-11-20T21:00:00.000Z",
+                 "slaRemainingMinutes": 860,
+                 "slaStatus": "on_track",
+                 "isDelegatedToMe": false,
+                 "delegatedFromUserId": null
+               }
+             ]
+           }
+           ```
+     - **C. Decide Approval: `POST /api/workflows/approvals/:id/decide`**
+       - **Auth & Guardrails:** `requireAuth` + `await ensureFreshCloudSync()`.
+         - Request Body: `{ "decision": "approve" | "reject", "comment": "Optional rationale" }`.
+         - **Self-Approval Guardrail:** `Number(approval.requesterUserId) === Number(req.user.id)` MUST return `403 Forbidden` (`"Self-approval is prohibited: requester cannot decide their own request."`), even when acting via proxy delegation.
+         - **Eligibility Check:** Caller must hold the active stage's `requiredRole` (within branch scope or `owner`/`admin`), OR hold an active date-bounded proxy delegation for an eligible approver (`403 Forbidden` otherwise).
+         - **State Check:** `404` if not found; `409 Conflict` if already `'approved'` or `'rejected'`.
+         - **SLA & Audit:** Computes `slaBreached = Date.now() > Date.parse(approval.slaDeadlineAt)`. On `'approve'`, advances `currentStageIndex` if serial stages remain; once all stages approve (or immediately on `'reject'`), finalizes `status` (`'approved' | 'rejected'`), updates linked `procurement_requisitions` record, appends `'workflow_event'` (`action: 'approval_decided'`) to `dbStore.lake_bronze`, and calls `saveDbStore(dbStore)`.
+         - Response (`200 OK`): `{ success: true, approval: {...}, slaBreached: false, actedAsDelegateForUserId: null }`.
+     - **D. Date-Bounded Proxy Delegations: `POST /api/workflows/delegations` & `GET /api/workflows/delegations`**
+       - **Auth:** `requireAuth` + `await ensureFreshCloudSync()`.
+       - **`POST /api/workflows/delegations`:**
+         - Request Body: `{ "delegateUserId": 4, "startDate": "2026-11-20T00:00:00.000Z", "endDate": "2026-11-27T23:59:59.000Z", "workflowCategories": ["procurement"], "reason": "Annual leave" }`.
+         - Validation: `delegateUserId` must exist in `dbStore.users` and `!== req.user.id` (`400` on self-delegation); `endDate > startDate` (`400`).
+         - Side Effects: Saves delegation in `dbStore.delegations`, appends `'workflow_event'` (`action: 'delegation_created'`) to `dbStore.lake_bronze`, calls `saveDbStore(dbStore)`.
+         - Response (`201 Created`): `{ success: true, delegation: {...} }`.
+       - **`GET /api/workflows/delegations`:**
+         - `ADMIN_ROLES` see all (filterable by `?userId=` & `?activeOnly=true`); non-admins see delegations where `delegatorUserId === req.user.id || delegateUserId === req.user.id`.
+         - Response (`200 OK`): `{ success: true, total: <n>, delegations: [...] }`.
+
+  3. **End-to-End Asset Procurement Lifecycle (`api/routes/procurement.js`, mounted at `/api/procurement` in `api/index.js`)**
+     - **5-Step Canonical Status Pipeline (aligned with `DESIGN_NOTES.md §13.2` `WorkflowProgressStepper`):**
+       - `0: 'Requested'` → `1: 'Manager Approval'` → `2: 'PO Issued'` → `3: 'Goods Receipt'` → `4: 'Deployed'` (terminal failure state: `'Rejected'`).
+       - Every requisition response includes `stepperMeta: { steps: ['Requested', 'Manager Approval', 'PO Issued', 'Goods Receipt', 'Deployed'], currentStepIndex, currentOwnerRole, slaDeadlineAt, slaStatus, nextActionText }` so the Flutter UI renders plain-English status & countdowns without client-side rule duplication.
+     - **A. Create & List Purchase Requisitions: `POST /api/procurement/requisitions` & `GET /api/procurement/requisitions`**
+       - **Auth:** `requireAuth` + `await ensureFreshCloudSync()`.
+       - **`POST /api/procurement/requisitions`:**
+         - Request Body:
+           ```json
+           {
+             "branch": "CE",
+             "chillerModel": "CoolMax 400L",
+             "quantity": 2,
+             "unitCost": 3100,
+             "requestType": "new_placement",
+             "targetOutlet": "Al-Noor Hypermarket",
+             "justification": "High summer beverage demand",
+             "requestedDeliveryDate": "2026-11-26",
+             "siteReadyConfirmed": true,
+             "needsSiteSurvey": false
+           }
+           ```
+         - Validation: `branch`, `chillerModel`, `quantity` (`1..50`), `unitCost` (`>= 0`), and `justification` required (`400 Bad Request`).
+         - Auto-Computation: Computes `totalAmount = quantity * unitCost`, evaluates `dbStore.workflow_rules` (default fallback if no custom rule matches: `totalAmount > 5000` → `['regional_manager', 'owner']`, else `['regional_manager']`, `slaHours: 24`), creates linked `approval_request` in `dbStore.approval_requests`, sets `status: 'Manager Approval'` (`currentStepIndex: 1`, `approvalStatus: 'pending'`), appends `'procurement_event'` (`action: 'requisition_created'`) to `lake_bronze`, and calls `saveDbStore(dbStore)`.
+         - Response (`201 Created`): `{ success: true, requisition: {...}, approvalRequest: {...} }`.
+       - **`GET /api/procurement/requisitions`:**
+         - Scoping: `ADMIN_ROLES` see all; `supervisor`/`agent`/`technician` see own branch or own `requesterUserId`. Supports `?status=`, `?branch=`, `?mineOnly=true`.
+         - Response (`200 OK`): `{ success: true, total: <n>, requisitions: [...] }`.
+     - **B. 1-Click Purchase Order Issuance: `POST /api/procurement/requisitions/:id/issue-po`**
+       - **Auth:** `requireRoles('owner', 'admin', 'regional_manager')` + `await ensureFreshCloudSync()`.
+       - Request Body (optional): `{ "vendorName": "CoolTech Egypt", "expectedDeliveryDate": "2026-11-28", "poNotes": "Standard warranty 24m" }`.
+       - Guardrails: `404` if not found; `409 Conflict` if `approvalStatus !== 'approved'` or PO already issued.
+       - Side Effects: Generates `poNumber` (`PO-YYYYMMDD-XXXX`), sets `status: 'PO Issued'` (`currentStepIndex: 2`), attaches `po` metadata, appends `'procurement_event'` (`action: 'po_issued'`) to `lake_bronze`, calls `saveDbStore(dbStore)`.
+       - Response (`200 OK`): `{ success: true, requisition: {...}, po: {...} }`.
+     - **C. Serialized Goods Receipt & Warehouse Pool Registration: `POST /api/procurement/requisitions/:id/receive`**
+       - **Auth:** `requireRoles('owner', 'admin', 'regional_manager', 'supervisor', 'technician')` + `await ensureFreshCloudSync()`.
+       - Request Body: `{ "serialNumbers": ["CH-2026-9001", "CH-2026-9002"], "warehouseLocation": "Cairo Central WH", "condition": "Good", "arrivalNotes": "Inspected intact" }`.
+       - Validation & Guardrails: `serialNumbers` must be a non-empty array of unique strings (`400`), total received count cannot exceed `requisition.quantity` (`400`), requisition must be in `'PO Issued'` or partial `'Goods Receipt'` (`409`), and any serial already present in `dbStore.chillers` returns `409 Conflict`.
+       - Side Effects: For each serial, auto-registers a chiller in `dbStore.chillers` (`chiller_code`, `chillerCode`, `customer_name: 'Warehouse Pool (' + branch + ')'`, `branch`, `model: requisition.chillerModel`, `condition`, `status: 'warehouse_pool'`, `deploymentStatus: 'warehouse_pool'`, `requisitionId`, `poNumber`, `unitCost`, `latitude: null`, `longitude: null`), advances requisition to `status: 'Goods Receipt'` (`currentStepIndex: 3`), appends `'procurement_event'` (`action: 'goods_received'`) to `lake_bronze`, and calls `saveDbStore(dbStore)`.
+       - Response (`200 OK`): `{ success: true, requisition: {...}, registeredChillers: [...] }`.
+     - **D. Warehouse-to-Field Chiller Deployment: `POST /api/procurement/deploy`**
+       - **Auth:** `requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` + `await ensureFreshCloudSync()`.
+       - Request Body: `{ "chillerCode": "CH-2026-9001", "customerName": "Al-Noor Hypermarket", "branch": "CE", "latitude": 30.0561, "longitude": 31.3301, "assignedAgentId": 1, "requisitionId": "pr_..." }`.
+       - Validation & Guardrails: `chillerCode`, `customerName`, and numeric `latitude`/`longitude` required (`400`); chiller must exist in `dbStore.chillers` (`404`) and have `deploymentStatus === 'warehouse_pool'` (`409 Conflict` if already deployed).
+       - Side Effects: Updates chiller in `dbStore.chillers` (`customer_name`, `customerName`, `branch`, `latitude`, `longitude`, `assigned_agent_id`, `status: 'active'`, `deploymentStatus: 'deployed'`, `deployedAt`, `deployedByUserId`); if all serials on linked `requisitionId` are deployed, advances requisition to `status: 'Deployed'` (`currentStepIndex: 4`); appends `'procurement_event'` (`action: 'chiller_deployed'`) to `lake_bronze`; calls `saveDbStore(dbStore)`.
+       - Response (`200 OK`): `{ success: true, chiller: {...}, requisition: {...|null} }`.
+
+  4. **Zero-Training Descriptive UX Integration (`DESIGN_NOTES.md §13`)**
+     - **Backend-Driven Stepper Context:** `stepperMeta` on `/api/workflows/approvals` and `/api/procurement/requisitions` directly feeds `WorkflowProgressStepper` (`currentStepIndex`, `currentOwnerRole`, `slaRemainingMinutes`, `slaStatus`, `nextActionText`).
+     - **Offline Outbox & Draft Safety:** `ProcurementWizardDialog` queues `POST /api/procurement/requisitions` into `OfflineSyncService` when offline and preserves in-progress drafts in `StorageService`.
+     - **Theme & RTL Compliance:** All new Procurement & Approval views use `AppTokens` (`dark`, `light`, `outdoor`) and `Directionality.ltr` for numeric metrics/SLAs.
+- **Consequences:** Delivers configurable SAP/Oracle-grade approval governance and unbroken requisition-to-deployment asset lineage inside `dbStore` + `lake_bronze`, with exact API contracts enabling immediate parallel implementation across Sprints 17–19 and seamless 1:1 migration to PostgreSQL (`ADR-002`) tables (`workflow_rules`, `approval_requests`, `delegations`, `procurement_requisitions`).
+
+---
+
+### ADR-014: Enterprise FMCG Commercial Data Model, Locked Pricing, Van-Stock Ledger, PJP Beat Engine & Gross-to-Net Waterfall (`v6.0` / `SPR-32`–`SPR-37`)
+- **Date:** 2026-12-03
+- **Author:** Tarek (Principal Solutions Architect — Enterprise FMCG Systems)
+- **Status:** Accepted
+- **Context:** Bassem Sales Platform (`v5.x`) has mature chiller telemetry, hierarchical RBAC, Medallion Data Lakehouse, and approval workflows, but its commercial execution layer still exhibits critical FMCG enterprise gaps: (1) `POST /api/orders` currently accepts arbitrary client-supplied `unitPrice` and `totalAmount` without SKU master or channel price-list enforcement; (2) `credit_accounts` computes `creditHold` passively without blocking new orders, lacks an immutable `invoices` AR ledger, lacks Egypt ETA E-Invoice QR metadata, and treats post-dated cheques (PDCs) as immediately settled; (3) rep KPIs (`Strike Rate %`, `Drop Size`, `LPPC`, `Eco-Calls`) and `commissions` lack structured PJP beat schedules, monthly `sales_targets`, and `no_order_logs`; (4) van-sales operations lack loadout-to-EOD stock and cash reconciliation or Good/Bad RTV credit notes; (5) Gross-to-Net margin, trade promo ROI, and chiller 60-month NBV depreciation must eliminate all fabricated/synthetic figures; and (6) offline batch sync (`POST /api/sync/batch`) only supports `form_response` and `condition`. `ADR-014` defines the canonical data contracts, state machines, and non-negotiable invariants across `SPR-32`–`SPR-37` on the modular Express + `dbStore` + `lake_bronze` stack, designed for 1:1 migration to PostgreSQL (`ADR-002`).
+
+- **Decision:**
+
+  #### 1. Master Data & Locked Pricing (`SPR-32` — `backend/routes/catalog.js`, mounted at `/api/catalog`)
+  - **Store Collections (`ensureSyncStoreFields` in `backend/services/storage.js`):**
+    - `dbStore.sku_master`:
+      ```json
+      {
+        "id": "sku_001",
+        "skuCode": "BEV-COLA-330",
+        "name": "Cola Can 330ml",
+        "nameAr": "كولا كان 330 مل",
+        "brand": "Bassem Cola",
+        "category": "CSD",
+        "barcode": "6221234567890",
+        "baseUom": "piece",
+        "uomConversions": { "piece": 1, "pack": 6, "case": 24 },
+        "unitCost": 8.50,
+        "baseListPrice": 12.00,
+        "vatRatePct": 14,
+        "shelfLifeDays": 365,
+        "isActive": true,
+        "updatedAt": "2026-12-03T18:00:00.000Z"
+      }
+      ```
+    - `dbStore.channel_price_lists`:
+      ```json
+      {
+        "id": "pl_tt_cairo_2026",
+        "name": "Traditional Trade — Cairo Q4",
+        "channel": "traditional_trade",
+        "branch": "Cairo",
+        "currency": "EGP",
+        "effectiveFrom": "2026-10-01",
+        "effectiveTo": "2026-12-31",
+        "priority": 10,
+        "isActive": true,
+        "items": [
+          { "skuCode": "BEV-COLA-330", "uom": "case", "listPrice": 276.00, "minOrderQty": 1, "maxDiscountPct": 10 }
+        ],
+        "updatedAt": "2026-12-03T18:00:00.000Z"
+      }
+      ```
+      - Supported `channel` values: `'traditional_trade' | 'modern_trade' | 'horeca' | 'wholesale' | 'key_account' | 'all'`.
+  - **UOM Conversion Invariant (`case` / `pack` / `piece`):**
+    - Every order/return/loadout line item specifies `{ skuCode, uom: 'piece' | 'pack' | 'case', qty }`.
+    - `basePieces = qty * sku.uomConversions[uom]`. Unknown `skuCode`, inactive SKU, unknown `uom`, missing conversion factor (`<= 0`), or `qty <= 0` MUST return `400 Bad Request`.
+    - Price resolution order: (a) active `channel_price_lists` matching `(channel, branch)` (then `(channel, 'ALL')`, then `('all', 'ALL')`) sorted by `priority` desc, matching exact `(skuCode, uom)` → `listPrice`; (b) if only another UOM is listed on the matched price list, convert via `round2((listedPrice / uomConversions[listedUom]) * uomConversions[uom])`; (c) fallback to `round2(sku.baseListPrice * uomConversions[uom])`.
+  - **Server-Authoritative Pricing Invariant (Zero Client Price Tampering):**
+    - On `POST /api/orders` and offline sync `order` operations, the server **MUST unconditionally ignore** any client-supplied `unitPrice`, `lineTotal`, `discountAmount`, `vatAmount`, and `totalAmount`.
+    - Server computes per line: `grossLineTotal = round2(qty * resolvedUnitPrice)`, applies eligible active `dbStore.promotions` (`appliedPromoIds[]`), derives `netLineTotal = round2(grossLineTotal - promoDiscount)`, `vatAmount = round2(netLineTotal * (sku.vatRatePct / 100))`, and `lineGrandTotal = round2(netLineTotal + vatAmount)`.
+    - **Controlled Price Override Exception:** A custom `unitPrice` is accepted **only** when the request supplies `priceOverrideApprovalId` referencing a record in `dbStore.approval_requests` where `requestType === 'price_override'`, `status === 'approved'`, `entityMeta.chillerCode === order.chillerCode`, `entityMeta.skuCode === line.skuCode`, `entityMeta.approvedUnitPrice === requestedUnitPrice`, `expiresAt > now`, and `consumedByOrderId == null`. Any invalid, expired, mismatched, or already-consumed token MUST return `403 Forbidden` (`errorCode: 'PRICE_OVERRIDE_INVALID'`). Upon order creation, stamp `consumedByOrderId = order.id` atomically.
+  - **API Contracts (`backend/routes/catalog.js`):**
+    - `GET /api/catalog/skus` (`requireAuth`; `?category=`, `?activeOnly=true`, `?search=`)
+    - `POST /api/catalog/skus` & `PATCH /api/catalog/skus/:skuCode` (`requireRoles('owner', 'admin', 'regional_manager')`)
+    - `GET /api/catalog/price-lists` (`requireAuth`; `?channel=`, `?branch=`, `?activeOnly=true`)
+    - `POST /api/catalog/price-lists` & `PATCH /api/catalog/price-lists/:id` (`requireRoles('owner', 'admin', 'regional_manager')`)
+    - `POST /api/catalog/price-quote` (`requireAuth`): deterministic dry-run pricing & promo engine returning `{ items[], grossAmount, promoDiscount, netBeforeTax, vatAmount, grandTotal, appliedPromoIds[] }`.
+
+  #### 2. Order-to-Cash & Hard Credit Hold (`SPR-33` — `backend/routes/orders.js`, `backend/routes/finance.js`)
+  - **Store Collections:**
+    - `dbStore.invoices`:
+      ```json
+      {
+        "id": "inv_1764785000_ab12",
+        "invoiceNumber": "INV-20261203-0042",
+        "orderId": "ord_1764785000_cd34",
+        "chillerCode": "CH-001",
+        "customerCode": "CUST-1001",
+        "customerName": "Al-Noor Market",
+        "branch": "Cairo",
+        "agentId": 1,
+        "currency": "EGP",
+        "grossAmount": 2760.00,
+        "promoDiscount": 138.00,
+        "creditNoteApplied": 0,
+        "netBeforeTax": 2622.00,
+        "vatAmount": 367.08,
+        "grandTotal": 2989.08,
+        "paidAmount": 0,
+        "balanceDue": 2989.08,
+        "status": "issued",
+        "issuedAt": "2026-12-03T18:10:00.000Z",
+        "dueDate": "2027-01-02T18:10:00.000Z",
+        "etaInvoiceMeta": {
+          "etaUuid": "e2b9f3a0-...",
+          "taxRegistrationNumber": "100-200-300",
+          "sellerName": "Bassem FMCG Distribution SAE",
+          "issuedAtIso": "2026-12-03T18:10:00.000Z",
+          "grandTotal": 2989.08,
+          "vatAmount": 367.08,
+          "tlvBase64Qr": "<Base64 TLV Tag1..Tag5>",
+          "status": "generated"
+        }
+      }
+      ```
+  - **Hard Credit Hold Invariant (`409 CREDIT_HOLD_BLOCKED`):**
+    - Inside `POST /api/orders` (after server pricing computes `grandTotal`), resolve the outlet's `credit_accounts` record by `customerCode` or `chillerCode`.
+    - Evaluate `projectedExposure = round2(account.currentBalance + order.grandTotal)`.
+    - **HARD BLOCK:** Unless `paymentTerms === 'cash'` AND `account.manualCreditHold !== true`, block the order with HTTP **`409 Conflict`** and `errorCode: 'CREDIT_HOLD_BLOCKED'` whenever ANY of the following is true:
+      1. `account.manualCreditHold === true` (including auto-freeze from bounced PDC),
+      2. `(account.agingBuckets['90+'] || 0) > 0`,
+      3. `account.creditLimit > 0 && projectedExposure > account.creditLimit`.
+    - Error payload: `{ success: false, errorCode: 'CREDIT_HOLD_BLOCKED', error: '...', details: { customerCode, currentBalance, creditLimit, orderAmount, projectedExposure, overdue90Plus, manualCreditHold, creditHoldReason } }`.
+    - **Workflow Bypass Token (`credit_hold_release`):** Allow a single-use bypass **only** if `req.body.creditHoldReleaseId` matches an `approved` `dbStore.approval_requests` record with `requestType === 'credit_hold_release'`, matching `customerCode`/`chillerCode`, `Number(entityMeta.approvedMaxOrderAmount) >= order.grandTotal`, `expiresAt > now`, and `consumedByOrderId == null`. Consume atomically (`consumedByOrderId = order.id`), stamp `order.creditHoldBypassApprovalId`, and emit `'order_event'` (`action: 'credit_hold_bypassed'`) to `lake_bronze`.
+  - **Auto-Invoice & Egypt ETA E-Invoice QR Metadata:**
+    - Every confirmed order automatically creates an immutable `dbStore.invoices` record, increments `credit_accounts.currentBalance` and `agingBuckets['0-30']` by `invoice.grandTotal` (for credit orders), and generates `etaInvoiceMeta.tlvBase64Qr` using deterministic 5-tag TLV encoding (`Tag 1`: Seller Name, `Tag 2`: Seller TRN, `Tag 3`: ISO-8601 Timestamp, `Tag 4`: Invoice Total with VAT, `Tag 5`: VAT Total) — ready for Egypt ETA e-Invoicing submission (`GET /api/finance/invoices`, `GET /api/finance/invoices/:id`).
+  - **Post-Dated Cheque (PDC) State Machine (`backend/routes/finance.js`):**
+    - Collections with `paymentMethod === 'cheque'` MUST record `pdcStatus: 'pending'`, `chequeNumber`, `bankName`, and `maturityDate`.
+    - **Ledger Invariant:** A `'pending'` PDC MUST **NOT** decrement `credit_accounts.currentBalance` or `invoices.balanceDue`; it increments `account.pendingPdcAmount` until cleared.
+    - **Transition Endpoint:** `PATCH /api/finance/collections/:id/pdc-status` (`requireRoles('owner', 'admin', 'regional_manager')`, body `{ status: 'cleared' | 'bounced', reason? }`):
+      - `pending -> cleared`: Decrements `pendingPdcAmount`, decrements `credit_accounts.currentBalance` (FIFO oldest aging bucket `'90+' -> '61-90' -> '31-60' -> '0-30'`), allocates payment to oldest open `invoices` (`paidAmount`, `balanceDue`, `status: 'partially_paid' | 'paid'`), stamps `clearedAt`.
+      - `pending -> bounced`: Decrements `pendingPdcAmount`, leaves `currentBalance` intact, **AUTO-FREEZES** the customer (`account.manualCreditHold = true`, `account.creditHoldReason = 'PDC_BOUNCED'`, `account.bouncedChequeCount = (account.bouncedChequeCount || 0) + 1`), stamps `bouncedAt` + `bounceReason`, appends `'finance_event'` (`action: 'pdc_bounced_auto_freeze'`) to `lake_bronze`, and surfaces a `'critical'` exception in `analyticsEngine`.
+      - Transitions out of terminal states (`cleared` or `bounced`) MUST return `409 Conflict` (`errorCode: 'PDC_STATE_TERMINAL'`).
+
+  #### 3. PJP Beat Plans & True KPI Formulas (`SPR-34` — `backend/routes/pjp.js`, `backend/services/dataLake.js`, `backend/routes/workforce.js`)
+  - **Store Collections:**
+    - `dbStore.pjp_beats`: `{ id, agentId, branch, dayOfWeek (1..6, Mon=1..Sat=6 or Sat=1..Thu=6 per tenant calendar), frequency ('weekly' | 'biweekly_odd' | 'biweekly_even' | 'monthly'), sequence (int >= 1), chillerCode, customerName, isActive, updatedAt }`
+    - `dbStore.sales_targets`: `{ id, period ('YYYY-MM'), agentId, branch, revenueTarget, volumeTargetCases, ecoCallsTarget, strikeRateTargetPct, baseCommissionEgp, skuTargets: [{ skuCode, targetCases }], updatedAt }`
+    - `dbStore.no_order_logs`: `{ id, agentId, userId, chillerCode, customerName, branch, visitDate ('YYYY-MM-DD'), reasonCode ('shop_closed' | 'owner_absent' | 'sufficient_stock' | 'price_objection' | 'competitor_promo' | 'credit_hold' | 'other'), notes, checkInLat, checkInLng, checkInDistanceM, geofenceVerified, createdAt }`
+    - `dbStore.outlet_onboarding_requests`: `{ id, requesterUserId, agentId, branch, outletName, channel, phone, taxNumber, lat, lng, photoUrl, requestedCreditLimit, status ('pending' | 'approved' | 'rejected'), approvalRequestId, createdChillerCode, createdAt }`
+  - **API Contracts (`backend/routes/pjp.js`, mounted at `/api/pjp`):**
+    - `GET /api/pjp/beats` & `POST /api/pjp/beats` & `PUT /api/pjp/beats/:id` (`requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` for mutations; `requireAuth` scoped for reads).
+    - `GET /api/pjp/today` (`requireAuth`, `?date=YYYY-MM-DD`, `?agentId=`): filters active `pjp_beats` matching `dayOfWeek` and ISO week parity (`weekly`, `biweekly_odd`, `biweekly_even`, `monthly`), sorts by `sequence` asc, and enriches each stop with live `visitStatus` (`'pending' | 'ordered' | 'no_order' | 'audited'`).
+    - `GET /api/pjp/targets` & `POST /api/pjp/targets` (`requireRoles('owner', 'admin', 'regional_manager', 'supervisor')` for write).
+    - `POST /api/pjp/no-order` & `GET /api/pjp/no-order` (`requireAuth`; computes 100m geofence via `computeGeofence`, appends `'no_order_event'` to `lake_bronze`).
+    - `POST /api/pjp/outlets/onboard` & `GET /api/pjp/outlets/onboard`: creates `outlet_onboarding_requests` + `approval_requests` (`requestType: 'outlet_onboarding'`); upon approval, auto-provisions the outlet in `dbStore.chillers`, initializes `dbStore.credit_accounts`, and optionally appends a `pjp_beats` entry.
+  - **Exact Enterprise FMCG KPI Formulas (`backend/services/dataLake.js` & `backend/routes/workforce.js`):**
+    - Let $P$ = scheduled `pjp_beats` calls in period; $V$ = distinct outlets visited in period (`form_responses` $\cup$ `orders` $\cup$ `no_order_logs`); $E$ = **Eco-Calls (Productive Calls)** = distinct outlets with $\ge 1$ confirmed order (`grandTotal > 0`); $O$ = total confirmed orders; $L$ = total distinct `skuCode` lines across $O$.
+    - $\text{Beat Adherence \%} = P > 0 \ ? \ \text{round2}((V_{\text{planned}} / P) \times 100) \ : \ \text{null}$
+    - $\text{Strike Rate \%} = V > 0 \ ? \ \text{round2}((E / V) \times 100) \ : \ 0$
+    - $\text{Drop Size (Value)} = O > 0 \ ? \ \text{round2}(\sum \text{order.netBeforeTax} / O) \ : \ 0$
+    - $\text{Drop Size (Cases)} = O > 0 \ ? \ \text{round2}(\sum \text{order.totalCases} / O) \ : \ 0$
+    - $\text{LPPC (Lines Per Productive Call)} = O > 0 \ ? \ \text{round2}(L / O) \ : \ 0$
+    - **Quota-Based Commissions (`GET /api/workforce/commissions?period=YYYY-MM`):**
+      - Look up exact `dbStore.sales_targets` row for `(agentId, period)`. If absent, return `hasTarget: false, attainmentPct: null, projectedPayoutEgp: 0` (never fabricate a target).
+      - $\text{attainmentPct} = \text{round2}((\text{actualNetRevenue} / \text{revenueTarget}) \times 100)$.
+      - Tiered multiplier: `< 80% -> 0.0x`, `80–99.9% -> 1.0x`, `100–114.9% -> 1.25x`, `>= 115% -> 1.5x`.
+      - Gate & clawback: require `geofenceCompliancePct >= 85%` (else `gatePassed: false`, `0.5x` holdback) and deduct `bouncedPdcPenalty` if agent has unresolved bounced PDCs in the period.
+
+  #### 4. Van-Sales Stock, RTV & EOD Settlement (`SPR-35` — `backend/routes/vanSales.js`, mounted at `/api/van-sales`)
+  - **Store Collections:**
+    - `dbStore.van_loadouts`: `{ id, agentId, vehicleCode, branch, loadoutDate ('YYYY-MM-DD'), status ('issued' | 'active' | 'settled'), items: [{ skuCode, uom, qtyLoaded, basePiecesLoaded }], issuedByUserId, issuedAt }`
+    - `dbStore.van_stock`: Per-`(agentId, skuCode)` live ledger `{ agentId, skuCode, openingPieces, loadedPieces, soldPieces, rtvGoodPieces, rtvBadPieces, closingPieces, updatedAt }` with invariant `closingPieces === openingPieces + loadedPieces - soldPieces + rtvGoodPieces` (bad/damaged returns are quarantined in `rtvBadPieces` and NEVER re-enter sellable `closingPieces`).
+    - `dbStore.sales_returns`: `{ id, returnNumber ('RTV-YYYYMMDD-XXXX'), invoiceId, orderId, chillerCode, customerCode, agentId, branch, stockType ('good' | 'bad'), reasonCode ('expired' | 'damaged_transit' | 'near_expiry' | 'customer_refusal' | 'quality_defect'), items: [{ skuCode, uom, qty, basePieces, unitPrice, lineTotal }], creditNoteNumber ('CN-YYYYMMDD-XXXX'), creditNoteAmount, arDeducted: true, createdAt }`
+    - `dbStore.eod_settlements`: `{ id, agentId, branch, settlementDate ('YYYY-MM-DD'), loadoutId, stockReconciliation: [{ skuCode, expectedClosingPieces, physicalCountPieces, variancePieces, varianceValueEgp }], cashExpected, cashDeposited, chequeExpected, chequeHandedOver, bankDepositRef, cashVarianceEgp, totalVarianceEgp, status ('submitted' | 'verified' | 'discrepancy_flagged'), verifiedByUserId, createdAt }`
+  - **Van-Stock & RTV Invariants:**
+    - **Stock Deduction Gate:** On `POST /api/orders` with `orderType === 'van_sale'`, verify `van_stock.closingPieces >= requestedBasePieces` for every line item **before** committing; if any SKU is short, reject with `409 Conflict` (`errorCode: 'INSUFFICIENT_VAN_STOCK'`, returning `{ skuCode, availablePieces, requestedPieces }`). On commit, increment `soldPieces` and recompute `closingPieces`.
+    - **RTV Good vs Bad & Auto Credit Note (`POST /api/van-sales/returns`):** Validates `stockType` (`'good' | 'bad'`) and server-authoritative unit price (from original invoice or `channel_price_lists`). If `'good'`, increments `van_stock.rtvGoodPieces` & `closingPieces`; if `'bad'`, increments `van_stock.rtvBadPieces` only. Automatically issues a Credit Note (`CN-*`), reduces `credit_accounts.currentBalance` by `creditNoteAmount` (floored at `0`), and updates linked `invoice.creditNoteApplied` & `balanceDue`.
+    - **EOD Settlement (`POST /api/van-sales/eod-settlement`):** Compares `van_stock.closingPieces` against `physicalCountPieces` per SKU and compares today's cash/cheque collections against `cashDeposited` + `chequeHandedOver`. Any `variancePieces !== 0` or `Math.abs(cashVarianceEgp) > 1` sets `status: 'discrepancy_flagged'`, logs `'van_sales_event'` (`action: 'eod_discrepancy'`) to `lake_bronze`, and raises a `'high'` exception in `analyticsEngine`. Supervisor/Admin verifies via `PATCH /api/van-sales/eod-settlement/:id/verify`.
+
+  #### 5. Gross-to-Net Waterfall & Real ROI (`SPR-36` — `analyticsEngine.js`, `promotions.js`, `integrations.js`, `reports.js`)
+  - **Zero Fabricated Numbers Invariant:** No endpoint in `analyticsEngine.js`, `promotions.js`, `integrations.js`, or `reports.js` may invent hardcoded cost ratios, synthetic promo lift percentages, or estimated chiller costs. Missing cost/baseline inputs MUST return `null` with an explicit `dataCompleteness: { missingUnitCostSkus, missingChillerCostCount }` diagnostic.
+  - **Gross-to-Net Margin Waterfall (`GET /api/analytics/gross-to-net`):**
+    1. `Gross Sales` = $\sum \text{order.grossAmount}$ (server-locked list price)
+    2. `(-) On-Invoice Trade Promos` = $\sum \text{order.promoDiscount}$ (strictly traced to `order.appliedPromoIds[]`)
+    3. `(-) RTV / Credit Notes` = $\sum \text{sales\_returns.creditNoteAmount}$
+    4. `(=) Net Revenue (Ex-VAT)` = $\text{Gross Sales} - \text{Trade Promos} - \text{Credit Notes}$
+    5. `(-) COGS` = $\sum (\text{line.basePieces} \times \text{sku\_master.unitCost})$
+    6. `(=) Gross Margin` = $\text{Net Revenue} - \text{COGS}$ and `grossMarginPct = netRevenue > 0 ? round2((grossMargin / netRevenue) * 100) : null`.
+  - **Real Promotion ROI (`backend/routes/promotions.js`):**
+    - Attribute orders strictly where `order.appliedPromoIds.includes(promo.id)`.
+    - Compute `actualSpend = sum(line.promoDiscount for promo.id)`, `attributedNetRevenue`, `attributedCogs`, `attributedGrossMargin = attributedNetRevenue - attributedCogs`, `roiPct = actualSpend > 0 ? round2(((attributedGrossMargin - actualSpend) / actualSpend) * 100) : null`, and `budgetUtilizationPct = promo.budget > 0 ? round2((actualSpend / promo.budget) * 100) : null`.
+  - **Real Chiller 60-Month NBV Depreciation & Placement Contract Enforcement (`analyticsEngine.js`, `reports.js`, `integrations.js`):**
+    - Use actual `chiller.unitCost` (from procurement/asset master; `null` if unset).
+    - Straight-line 60-month depreciation: `monthlyDepreciation = round2(unitCost / 60)`, `monthsInService = max(0, fullMonthsBetween(deployedAt, now))`, `accumulatedDepreciation = round2(min(unitCost, monthlyDepreciation * monthsInService))`, `netBookValue = round2(max(0, unitCost - accumulatedDepreciation))`.
+    - **Minimum-Volume Placement Contracts:** Support `placementContract: { minMonthlyCases, minMonthlyRevenueEgp, startDate, termMonths }` on each chiller. Flag `contractBreach: true` when trailing 30-day actuals fall below contract minimums, emitting `'chiller_underutilization'` recovery candidates in `analyticsEngine.js` & `reports.js`, and exporting GL-ready AR/COGS/Depreciation journals via `integrations.js`.
+
+  #### 6. Offline Sales Sync (`SPR-37` — `backend/routes/sync.js`, `backend/services/syncOperations.js`)
+  - **Extended `POST /api/sync/batch` Operation Types:**
+    - Expand `operations[].type` from `['form_response', 'condition']` to:
+      - `'form_response'` (existing)
+      - `'condition'` (existing)
+      - `'order'` → delegates to shared `processOrderCreation(dbStore, req.user, payload)` (enforcing locked server pricing, `409 CREDIT_HOLD_BLOCKED`, `credit_hold_release` / `price_override` tokens, `409 INSUFFICIENT_VAN_STOCK`, auto-invoice + ETA QR).
+      - `'return'` → delegates to shared `processSalesReturn(dbStore, req.user, payload)` (Good/Bad van-stock routing + Credit Note AR deduction).
+      - `'collection'` → delegates to shared `processPaymentCollection(dbStore, req.user, payload)` (cash/transfer immediate AR deduction; cheque starts as `pdcStatus: 'pending'`).
+      - `'no_order'` → delegates to shared `processNoOrderLog(dbStore, req.user, payload)` (mandatory `reasonCode` + 100m geofence check).
+  - **Idempotency & Partial-Success Contract:**
+    - Every operation MUST include a client UUID `idempotencyKey` (stored per `userId` in `dbStore.idempotency_keys` with 24h TTL). Duplicate keys return `{ status: 'duplicate', statusCode: 200, resourceId }` without re-mutating stock or AR.
+    - Item-level isolation: a `409 CREDIT_HOLD_BLOCKED` or `409 INSUFFICIENT_VAN_STOCK` on one operation returns `{ index, type, idempotencyKey, status: 'conflict', statusCode: 409, errorCode, details }` while allowing valid `collection` / `no_order` operations in the same batch to commit.
+  - **Delta Pull Extension (`GET /api/sync/pull?since=<iso>`):**
+    - Add delta-synced commercial slices (`skus`, `priceLists`, `pjpBeats`, `vanStock`, `creditLimits`, all role/territory-scoped) so field reps operate with accurate offline catalog pricing, daily beat sequence, live van inventory, and outlet credit visibility.
+
+- **Consequences:** Transforms Bassem Sales Platform into a true end-to-end Enterprise FMCG Commercial Execution & Van-Sales ERP/SFA platform with zero client-side price manipulation, enforced credit governance, Egypt ETA E-Invoice readiness, auditable van-stock & cash settlement, honest Gross-to-Net margin/ROI analytics, and full offline field order-to-cash resilience—while preserving 100% compatibility with existing `v5.x` tests and `ADR-002` PostgreSQL migration.
 
 ---
 

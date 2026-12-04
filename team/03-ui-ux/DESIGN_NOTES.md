@@ -946,3 +946,341 @@ Unifies **Executive**, **Commercial**, **Asset Lifecycle**, and **Workforce** an
   - [ ] Control Tower mode switcher (`Executive | Commercial 360° | Asset Lifecycle 360° | Workforce 360°`) renders cleanly on desktop and mobile (`<= 5` bottom nav items preserved in `main.dart`).
 
 
+
+---
+
+## 12. Medallion Data Lakehouse, 360° Sales Productivity & Daily Shift Ops (Sprints 13–16)
+
+> **Scope & Alignment:** Translates `VISION_AND_ROADMAP.md` §11 (`v4.5` Medallion Data Lakehouse, 360° Sales Productivity & Daily Shift Operations) into concrete Flutter Web & Mobile UI/UX specs for `DashboardViewScreen` (`frontend/lib/views/dashboard_view.dart`), `dashboard_widgets.dart`, and `GeofencePill`, built 100% on `AppTokens` (`dark`, `light`, `outdoor`) and pure Flutter widgets.
+
+---
+
+### 12.1 Daily Shift Check-In / EOD Bar (`_buildAgentWorkspace`)
+
+Provides field reps (`agent`) with a zero-friction, 1-tap morning check-in and guided End-of-Day (EOD) settlement directly at the top of `"My Day"` (`_buildAgentWorkspace`, above the `"TODAY'S PROGRESS"` `DashboardCard`).
+
+#### A. Bar Layout & Responsive Behavior
+- **Container:** `DashboardCard` with `topAccentColor` mapped to the active shift state, `padding: EdgeInsets.all(t.spaceLg)`.
+- **Desktop / Tablet (`>= 768px`):** Single horizontal `Row` (`crossAxisAlignment: CrossAxisAlignment.center`):
+  - **Left:** Leading icon badge (`36x36` rounded container) + Eyebrow `"DAILY SHIFT OPS"` (`t.eyebrow`) + **Shift Status Pill** + secondary context line (`"Started 08:14 AM • Route Locked (14 stops)"` or `"Ready to begin today's route"`).
+  - **Right:** `GeofencePill` (if GPS active) + 1-tap Primary Action CTA (`Start Shift` or `End Shift`).
+- **Mobile (`< 768px`):** Vertical `Column` (`crossAxisAlignment: CrossAxisAlignment.stretch`):
+  - **Top Row:** Status Pill + live elapsed timer (`Directionality.ltr`, `tabularFigures`).
+  - **Middle:** Context subtitle (`t.caption`).
+  - **Bottom:** Full-width `48px` primary CTA (`Start Shift` / `End Shift`) for thumb-friendly field use.
+
+#### B. Shift Status Pill Tokens & States
+| Shift State | Pill Label | Dot / Icon | Fill & Border Tokens | Primary CTA |
+| :--- | :--- | :--- | :--- | :--- |
+| **`not_started`** | `Not Started` | `Icons.schedule_rounded` (`t.textMuted`) | `t.textMuted.withValues(alpha: 0.12)` fill, `1px` `t.borderSubtle` | **`Start Shift`** (`FilledButton.icon`, `t.accentPrimary`, `Icons.play_arrow_rounded`) |
+| **`on_shift`** | `On Shift — Xh Ym` | Pulsing/solid `8px` dot (`t.success`) | `t.success.withValues(alpha: 0.14)` fill, `1px` `t.success.withValues(alpha: 0.45)` | **`End Shift`** (`OutlinedButton.icon` or `FilledButton.tonalIcon`, `t.warning` / `t.danger`, `Icons.stop_circle_outlined`) |
+| **`shift_ended`** | `Shift Ended` | `Icons.check_circle_outline_rounded` (`t.achievement`) | `t.achievement.withValues(alpha: 0.14)` fill, `1px` `t.achievement.withValues(alpha: 0.45)` | **`View EOD Summary`** (`TextButton.icon`, `t.textSecondary`, `Icons.receipt_long_outlined`) |
+
+- **Live Elapsed Timer:** Updates every 60s (or on resume) formatted as `On Shift — 4h 22m` using `t.tabularFigures` and `Directionality(textDirection: TextDirection.ltr)` so digits never jitter or flip in Arabic RTL.
+
+#### C. 1-Tap `Start Shift` & `End Shift` EOD Modal (`showDialog` Desktop / `showModalBottomSheet` Mobile)
+1. **`Start Shift` Confirmation Modal (Lightweight 1-Tap):**
+   - Header: `"Start Daily Shift"` + current local date/time.
+   - **GPS & Route Lock Check:** Compact status row showing GPS lock (`"GPS Verified • ±12m accuracy"` in `t.success`, or `"GPS Weak — Offline Queue Ready"` in `t.caution`) and `"14 Planned Stops will lock for today's route"`.
+   - Actions: `"Cancel"` (`TextButton`) + **`"Confirm Start Shift"`** (`FilledButton`, `minHeight: 44px`, `t.accentPrimary`).
+2. **`End Shift` EOD Settlement Modal:**
+   - **Header:** `"End of Day (EOD) Settlement"` + Shift duration pill (`"Duration: 8h 15m"`).
+   - **EOD Visit & Geofence Summary Grid (2x2 `Container` tiles in `t.canvasBg`, `1px` `t.borderSubtle`):**
+     - **Visits Completed:** `12 / 14` (`85.7%`, `t.success` if `>= 80%` else `t.caution`)
+     - **Geofence Verified:** `11 / 12` (`91.7%` within 100m, `GeofencePill` style badge)
+     - **Avg Time-on-Site:** `18m / visit` (`t.accentPrimary`)
+     - **Pending / Re-opened:** `2 open` (`t.warning` if `> 0`, `t.success` `"0 open"` otherwise)
+   - **Warning Callout (if `pending > 0`):** Subtle `t.warning.withValues(alpha: 0.10)` banner (`1px` `t.warning` border): `"2 assigned stops are still unvisited or re-opened. You can still close your shift; an EOD note is recommended."`
+   - **Optional EOD Notes:** Compact `TextField` (`maxLines: 2`, hint `"Optional handoff or variance notes..."`).
+   - **Actions:** `"Keep Working"` (`TextButton`) + **`"Confirm & End Shift"`** (`FilledButton`, `t.warning` / `t.danger` fill, `minHeight: 44px`).
+
+#### D. Offline, Loading & Error States
+- **Submitting (`_isShiftMutating`):** Disable CTA and show `16px` `CircularProgressIndicator` inline inside the button (`"Starting..."` / `"Closing Shift..."`).
+- **Offline Queuing:** If offline, persist `shift_started` / `shift_ended` Bronze event locally, transition pill immediately, and show `"Pending Sync"` micro-pill (`t.caution`) integrated with `OfflineSyncBanner`.
+- **GPS Denied / Error:** Never hard-block shift start if browser/device GPS is denied; show inline `t.caution` chip `"Location unavailable — logged without GPS"` and allow `"Confirm Start Shift"`.
+
+---
+
+### 12.2 360° Sales Productivity Scorecard (`Workforce 360°` & Rep View)
+
+Evaluates **Reps (`agent`)**, **Supervisors (`supervisor`)**, and **Branches (`owner` / `regional_manager`)** on a balanced `0–100` Gold-layer productivity index.
+
+#### A. Placement & Role Scoping
+- **`owner` / `regional_manager` / `supervisor`:** Rendered in `DashboardViewScreen` under the `Workforce 360°` Control Tower tab (and summarized on `Executive`), scoped dynamically by `CrossFilterPillBar`.
+- **`agent`:** Sees a personal `"My 360° Productivity"` `DashboardCard` below `"TODAY'S PROGRESS"` (composite ring + 6-metric strip, without the multi-rep comparison table).
+
+#### B. Composite `0–100` Score Ring & 6-Metric Strip
+- **Top Card (`DashboardCard`):**
+  - **Header:** Eyebrow `"GOLD MART • PRODUCTIVITY 360°"` (`t.eyebrow`) + Title `"Sales Productivity Scorecard"` (`t.sectionTitle`) + period badge (`"MTD"` / `"Last 30d"`).
+  - **Left / Top Center — Composite `0–100` Ring:**
+    - Reuses `ProgressRingPainter` (`120x120px` desktop, `104x104px` mobile, `strokeWidth: 10px`).
+    - Center readout: Large `tabularFigures` score (`"86"`, `28px` bold `t.textPrimary`) + `"/ 100"` (`t.caption`).
+    - Tier Badge directly below ring:
+      - `85–100`: `"High Performing"` (`t.success`)
+      - `65–84`: `"On Pace"` (`t.caution`)
+      - `< 65`: `"Needs Coaching"` (`t.danger`)
+  - **Right / Below — 6-Metric Strip:**
+    - **Responsive Grid:** `6` columns (`>= 1200px`), `3x2` grid (`768–1199px`), `2x3` grid (`< 768px`), `t.spaceMd` spacing.
+    - Each metric tile (`t.canvasBg` well, `1px` `t.borderSubtle`, `t.radiusMd`, `padding: t.spaceMd`) contains:
+      1. **Metric Label** (`t.caption`, 1-line ellipsis)
+      2. **Primary Value** (`t.metricNum`, `Directionality.ltr`)
+      3. **Benchmark / Status Sub-pill** (`11px` bold + icon)
+
+| # | Metric Label | Format Example | Target / Color Logic |
+| :--- | :--- | :--- | :--- |
+| 1 | **Route Adherence** | `92.4%` | `>= 90%` `t.success`, `75–89%` `t.caution`, `< 75%` `t.danger` |
+| 2 | **Strike Rate** | `68.0%` | `>= 65%` `t.success`, `50–64%` `t.caution`, `< 50%` `t.danger` |
+| 3 | **Rev / Visit** | `$415` | `▲ +8% vs branch` `t.success` / `▼ -5%` `t.danger` |
+| 4 | **Geofence %** | `96.2%` | `>= 95%` `t.success`, `85–94%` `t.caution`, `< 85%` `t.danger` |
+| 5 | **Avg Time** | `19m` | `12–25m` optimal (`t.accentPrimary`), `< 8m` `"Too Fast"` (`t.warning`) |
+| 6 | **Shift Status** | `On Shift` / `95% Adh.` | Maps to Shift Status Pill tokens (`t.success` / `t.caution` / `t.textMuted`) |
+
+#### C. Rep / Branch Comparison Table
+- **Container:** `DashboardCard` titled `"Rep & Branch Productivity Comparison"` with a `SegmentedButton<String>` toggle (`Reps` | `Branches`) and search/sort controls.
+- **Desktop (`>= 768px`):** `DataTable` (`headingRowColor: t.surfaceHeader`, `dividerThickness: 1`, `t.borderSubtle`) with sortable columns:
+  1. `Rep / Branch` (Avatar/branch icon + name + secondary area/supervisor caption)
+  2. `Score (0–100)` (Compact `44px` horizontal progress bar + bold `tabularFigures` score pill)
+  3. `Route Adh.` (`%`)
+  4. `Strike Rate` (`%`)
+  5. `Rev/Visit` (`$`)
+  6. `Geofence %` (`%`)
+  7. `Avg Time` (`Xm`)
+  8. `Shift Status` (`Not Started` / `On Shift` / `Shift Ended` micro-pill)
+- **Mobile (`< 768px`):** Compact expandable cards (`t.canvasBg`, `1px` `t.borderSubtle`) showing `Name + Shift Status Pill + Composite Score Pill` on Row 1, and a 3-column mini-grid (`Route Adh.`, `Strike Rate`, `Rev/Visit`) on Row 2, tapping to expand the remaining 3 metrics.
+- **Row Interaction:** Clicking a row applies a Rep/Branch filter or opens a quick detail sheet.
+- **Empty / Loading / Error States:**
+  - *Loading:* Shimmer/skeleton placeholders matching ring + 6-tile grid + 5 table rows.
+  - *Empty:* Centered `Icons.analytics_outlined` (`t.textMuted`), `"No productivity mart data for this scope yet."`, with `"Materialize Marts"` shortcut for Admins or `"Clear Filters"` if filtered.
+  - *Error:* Inline `t.danger` banner with `"Retry"` `OutlinedButton`.
+
+---
+
+### 12.3 Medallion Data Lakehouse Card (Admin / Owner)
+
+Surfaces the **Bronze → Silver → Gold** pipeline health, row counts, data freshness, and manual mart materialization inside `DashboardViewScreen` (`Executive` view for `owner` / `admin`; hidden for `agent` and `technician`).
+
+#### A. Card Header & Freshness Timestamp
+- **Left:** Eyebrow `"MEDALLION LAKEHOUSE PIPELINE"` (`t.eyebrow`) + Title `"Bronze → Silver → Gold Data Marts"` (`t.sectionTitle`).
+- **Right:**
+  - **Freshness Chip:** `Icons.schedule_rounded` (`14px`) + `"Fresh: 4m ago"` (`t.success` if `< 60m`, `t.warning` `"Stale: 2h ago"` if `>= 60m`, `t.danger` `"Error"` if last run failed).
+  - **`"Materialize Marts"` CTA (`owner` / `admin` only):** `FilledButton.icon` (`Icons.auto_fix_high_rounded`, `t.accentPrimary`, `minHeight: 44px`).
+
+#### B. Bronze → Silver → Gold Pipeline Flow Strip
+- **Responsive Layout:** Horizontal 3-node flow with `Icons.arrow_forward_rounded` connectors on desktop (`>= 900px`); vertical stacked flow with `Icons.arrow_downward_rounded` connectors on mobile (`< 900px`).
+- **Each Tier Node (`t.canvasBg` well, `1px` tier-colored border at `0.45` alpha, `t.radiusMd`, `padding: t.spaceMd`):**
+  1. **Bronze (`Raw & Immutable`):**
+     - Badge: `"BRONZE • RAW"` (`#D97706` / `t.caution`, `Icons.layers_outlined`)
+     - Record Count: `48,920` (`t.metricNum`, `Directionality.ltr`) + `"events"` (`t.caption`)
+     - Sub-label: `"Append-only batches, shifts, GPS & audits"`
+  2. **Silver (`Mastered & Conformed`):**
+     - Badge: `"SILVER • CONFORMED"` (`t.textSecondary`, `Icons.merge_type_rounded`)
+     - Record Count: `12,410` (`t.metricNum`, `Directionality.ltr`) + `"records"` (`t.caption`)
+     - Sub-label: `"SCD-2 outlets, chillers, reps & visits"`
+  3. **Gold (`360° Analytics Marts`):**
+     - Badge: `"GOLD • MARTS"` (`t.achievement`, `Icons.workspace_premium_outlined`)
+     - Record Count: `1,840` (`t.metricNum`, `Directionality.ltr`) + `"mart rows"` (`t.caption`)
+     - Sub-label: `"Productivity 360°, Branch KPI & ROI"`
+
+#### C. `"Materialize Marts"` Interaction, Loading & Error States
+- **Running State:** Clicking `"Materialize Marts"` disables the button, swaps icon for a `16px` `CircularProgressIndicator`, updates label to `"Materializing..."`, and shows a `2px` `LinearProgressIndicator` (`t.accentPrimary`) across the top of the pipeline strip.
+- **Success State:** Updates record counts & freshness timestamp to `"Fresh: Just now"` (`t.success`) and triggers `AppFeedback.showSuccess(context, "Gold marts materialized (1,840 rows updated).")`.
+- **Error State:** Shows an inline `t.danger.withValues(alpha: 0.12)` error strip below the flow nodes with the failure reason + `"Retry"` action; existing last-known counts remain visible (never blanked out).
+
+---
+
+### 12.4 Sprint 13–16 Accessibility, RTL & Acceptance Checklist
+
+- **Arabic RTL (`Locale('ar')`):**
+  - Use `EdgeInsetsDirectional` and `Icons.arrow_forward_rounded` (which auto-mirrors or use `Directionality` check) for Bronze → Silver → Gold flow; wrap all timers (`Xh Ym`), scores (`86 / 100`), percentages (`92.4%`), currency (`$415`), and record counts (`48,920`) in `Directionality(textDirection: TextDirection.ltr)`.
+- **Touch Targets & Contrast:**
+  - All `Start Shift`, `End Shift`, `Materialize Marts`, and table/pill controls enforce `minHeight: 44px` (`48px` on mobile primary shift CTA) and support `AppThemeMode.dark`, `AppThemeMode.light`, and `AppThemeMode.outdoor`.
+- **Acceptance Checklist:**
+  - [ ] Daily Shift Bar displays `Not Started`, `On Shift — Xh Ym` (live timer), and `Shift Ended` pills with 1-tap `Start Shift` and EOD `End Shift` settlement modals (including offline queue fallback).
+  - [ ] 360° Sales Productivity Scorecard renders the `0–100` composite ring (`ProgressRingPainter`), 6-metric responsive strip (`Route Adherence`, `Strike Rate`, `Rev/Visit`, `Geofence %`, `Avg Time`, `Shift Status`), and sortable Rep/Branch comparison table.
+  - [ ] Medallion Data Lakehouse Card (Admin/Owner) displays Bronze → Silver → Gold flow badges, record counts, freshness timestamp, and working `"Materialize Marts"` CTA with loading/success/error feedback.
+
+---
+
+## 13. Effortless & Descriptive UX ("Zero-Training" Guided Workflows & Procurement UI)
+
+> **Scope & Alignment:** Makes every screen self-explanatory for first-time field reps, supervisors, technicians, and executives with zero formal training. Extends `HeroKpiCard` ([`dashboard_widgets.dart`](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/frontend/lib/widgets/dashboard_widgets.dart)), [`DashboardViewScreen`](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/frontend/lib/views/dashboard_view.dart), [`MapViewScreen`](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/frontend/lib/views/map_view.dart), and [`app_feedback.dart`](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/frontend/lib/widgets/app_feedback.dart) using 100% `AppTokens` (`dark`, `light`, `outdoor`) and pure Flutter Material 3 widgets.
+
+---
+
+### 13.1 Descriptive KPI & Metric Cards ("No-Jargon" Clarity)
+
+Every KPI card (`HeroKpiCard`) and 6-metric tile (`Productivity 360°` strip) must answer *"What does this number mean?"* and *"How is it calculated?"* at a glance without leaving the screen.
+
+#### A. Card & Tile Anatomy (`HeroKpiCard` & Metric Tiles)
+1. **Metric Title + Inline `"?"` Help Trigger (`Row`):**
+   - Left: Metric label (`t.caption` / `12px` `FontWeight.w600`, `t.textSecondary`).
+   - Right of label: Compact `"?"` icon button (`Icons.help_outline_rounded`, `15px`, `t.textMuted`, hover/focus `t.accentPrimary`) wrapped in a `44x44px` hit-target (`IconButton` with `constraints: BoxConstraints(minWidth: 44, minHeight: 44)` or `InkWell` with `EdgeInsets.all(10)` on dense tiles).
+2. **Primary Value (`t.metricNum`):** Large `tabularFigures` readout wrapped in `Directionality(textDirection: TextDirection.ltr)` + optional trend/benchmark pill (`+8% vs branch`).
+3. **1-Line Plain-English Subtitle (`plainDescription`):**
+   - Placed directly beneath the primary value (or beneath the title in compact strips) in `12px` `t.textSecondary` (`maxLines: 1`, `TextOverflow.ellipsis` on desktop `>= 768px`; `maxLines: 2` on mobile `< 768px` so meaning is never truncated mid-thought).
+   - Written in plain, active English (no internal acronyms without explanation).
+
+#### B. `"?"` Formula & Meaning Tooltip / Popover Behavior
+- **Desktop (`>= 768px`):**
+  - **Hover:** Displays a styled Material `Tooltip` (`decoration` using `t.surfaceHeader`, `1px` `t.accentPrimary.withValues(alpha: 0.4)` border, `t.radiusMd`, `waitDuration: Duration(milliseconds: 200)`) showing a concise 2-line formula + target summary.
+  - **Click / Tap:** Opens a compact anchored `Dialog` / popover (`maxWidth: 340px`, `t.surfaceElevated`, `1px` `t.borderSubtle`) with:
+    1. **Plain-English Meaning** (`"What it measures"`)
+    2. **Exact Formula** (`t.canvasBg` code-style well, `Directionality.ltr`)
+    3. **Color Thresholds** (3 mini pills: `Good` `t.success`, `Watch` `t.caution`, `Action Needed` `t.danger`)
+    4. **Data Freshness / Source** (e.g., `"Source: Gold Mart • Updated 4m ago"`).
+- **Mobile (`< 768px`):**
+  - Tapping `"?"` opens a lightweight `showModalBottomSheet` (`t.surfaceElevated`, rounded `t.radiusLg` top corners, drag handle) containing the exact same 4 blocks + a full-width `"Got it"` (`minHeight: 44px`) close button.
+
+#### C. Standardized Metric Dictionary (Plain-English Copy & Formulas)
+| Metric Label | 1-Line Plain-English Subtitle | `"?"` Tooltip Formula & Thresholds |
+| :--- | :--- | :--- |
+| **Strike Rate** | `% of visited outlets that placed an order` | `(Visited Outlets with >= 1 Order / Total Visited Outlets) × 100`. Target: `>= 65%` Good, `50–64%` Watch, `< 50%` Action. |
+| **Route Adherence** | `% of planned daily stops completed on route` | `(Planned Stops Visited Today / Total Planned Stops) × 100`. Target: `>= 90%` Good, `75–89%` Watch, `< 75%` Action. |
+| **Rev / Visit** | `Average invoiced sales per completed store visit` | `Total Invoiced Revenue / Completed Visits in Period`. Compared against Branch average (`▲` / `▼`). |
+| **Geofence %** | `% of visits logged within 100m of the outlet` | `(Visits Verified <= 100m GPS / Total Logged Visits) × 100`. Target: `>= 95%` Good, `85–94%` Watch, `< 85%` Action. |
+| **Avg Time on Site** | `Average minutes spent inside each outlet` | `Total Visit Duration (Check-Out − Check-In) / Completed Visits`. Optimal: `12–25m`; `< 8m` flagged as `"Too Fast"`. |
+| **Avg Achievement %** | `Average % of monthly sales target reached` | `Mean(Actual Monthly Sales / Monthly Target × 100)` across chillers with valid numeric targets. Shows `N/A` if no targets exist. |
+| **Chiller ROI %** | `Net sales return compared to chiller asset cost` | `((YTD Margin − Asset & Service Cost) / Asset Cost) × 100`. |
+| **SLA Compliance %** | `% of repair tickets resolved before deadline` | `(Tickets Closed <= Target SLA Hours / Total Closed Tickets) × 100`. |
+
+#### D. Loading, Empty & Error States
+- **Loading:** `AppSkeleton.box` placeholders for value and subtitle; `"?"` button remains disabled (`t.textMuted`) or hidden until metric metadata resolves.
+- **Empty / Null Target:** Display `N/A` in `t.textMuted` with subtitle `"No target configured for this period"` (never `NaN%` or `0.0%` misleadingly).
+- **Error:** Keep last-known value or `—` with `t.warning` subtitle `"Could not refresh metric • Tap to retry"`.
+
+---
+
+### 13.2 Visual Stepper ("Where is this now & what happens next?")
+
+Provides an unmistakable, zero-training 5-step progress tracker (`WorkflowProgressStepper`) for **Procurement Requests**, **SLA Tickets** (`_buildSlaTicketsCard`), and **Visit Audit Reviews** (`_buildPendingReviewsCard`).
+
+#### A. Canonical 5-Step Flows
+| Workflow | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Procurement Request** | `Submitted` | `Supervisor Check` | `Finance / Budget` | `Logistics Dispatch` | `Installed & Active` |
+| **SLA Repair Ticket** | `Reported` | `Triaged` | `Tech Assigned` | `On-Site Repair` | `Verified & Closed` |
+| **Visit Audit Review** | `Visit Logged` | `Photo & GPS Check` | `Supervisor Review` | `Clarify / Re-open` *(or `Approved`)* | `Closed & Scored` |
+
+#### B. Step Node & Connector Visual Tokens
+- **Completed Step (`index < currentStep`):**
+  - Circle (`28x28px`): `t.success` solid fill, white `Icons.check_rounded` (`16px`).
+  - Label: `11px` `FontWeight.w600` `t.textPrimary`.
+  - Connector to next step: `2px` solid line in `t.success`.
+- **Current / Active Step (`index == currentStep`):**
+  - Circle (`30x30px`): `t.accentPrimary` fill (or `t.warning` when state is `reopened` / `blocked`, `t.danger` when `sla_breached`), outer `4px` halo at `0.22` alpha, white step number (`1–5`) or status icon.
+  - Label: `11px` `FontWeight.w700` `t.accentPrimary` (or `t.warning` / `t.danger`).
+  - Connector to next step: `2px` line in `t.borderSubtle` (dashed or muted).
+- **Upcoming Step (`index > currentStep`):**
+  - Circle (`28x28px`): `t.canvasBg` fill, `1.5px` `t.borderSubtle` border, `t.textMuted` step number.
+  - Label: `11px` `FontWeight.w400` `t.textMuted`.
+
+#### C. Mandatory "Where Is This Now & What Happens Next?" Strip
+Rendered directly below the 5-step bar inside a `t.canvasBg` well (`1px` `t.borderSubtle`, `t.radiusMd`, `padding: t.spaceMd`):
+1. **Current Owner Pill:** Leading role/person icon (`Icons.person_outline_rounded`, `14px`) + `"With: Regional Finance (Sara M.)"` (`t.textPrimary`, bold role).
+2. **SLA Countdown Pill (`Directionality.ltr`, `t.tabularFigures`):**
+   - `> 25% SLA remaining`: `t.success` fill (`0.14` alpha), `1px` `t.success` border — `"14h 20m left"`
+   - `<= 25% SLA remaining`: `t.caution` fill (`0.14` alpha), `1px` `t.caution` border — `"Due in 2h 10m"`
+   - `Breached`: `t.danger` fill (`0.16` alpha), `1px` `t.danger` border — `"Overdue by 3h 45m"`
+3. **Next Action Plain-English Prompt + Role-Gated CTA:**
+   - Text: `"Next: Finance approves $1,200 capex, then Logistics schedules chiller delivery."` (`12px` `t.textSecondary`).
+   - **Action CTA (visible ONLY when logged-in user is the Current Owner):** Compact `FilledButton.icon` (`minHeight: 36px` desktop / `44px` mobile, `t.accentPrimary`), e.g., `"Approve & Forward"`, `"Assign Technician"`, or `"Submit Clarification"`. Non-owners see a read-only `"Waiting on <Role>"` chip so they never wonder why they can't click.
+
+#### D. Responsive Layout
+- **Desktop (`>= 768px`):** Full horizontal 5-node stepper with step labels below each node + horizontal 3-part summary strip (`Current Owner` | `SLA Countdown` | `Next Action + CTA`).
+- **Mobile (`< 768px`):**
+  - Compact header row: `"Step 3 of 5 • Finance / Budget"` + 5-segment horizontal progress bar (`4px` height) + `"Details"` expand chevron (`44x44px` tap target).
+  - Below: Stacked `Owner` + `SLA Countdown` pills on Row 1, `Next Action` text on Row 2, full-width `44px` CTA (if owner) on Row 3.
+  - Tapping `"Details"` expands a vertical 5-step timeline showing timestamps and completed owners for steps `1..5`.
+
+#### E. Loading, Empty & Error States
+- **Loading:** 5 circular `AppSkeleton.box(width: 28, height: 28, borderRadius: 14)` connected by `2px` `t.borderSubtle` lines + 1-line skeleton strip below.
+- **Error / Missing Workflow State:** Fallback pill `"Status syncing — tap to refresh"` (`t.caution`) without hiding the item's title or ID.
+
+---
+
+### 13.3 Guided Wizards & Smart Defaults (Procurement Requisition & Chiller Deployment)
+
+Replaces multi-field raw forms with a 3-step guided wizard (`ProcurementWizardDialog` / `ProcurementWizardSheet`) that pre-fills smart defaults, offers 1-click templates, and validates in plain English.
+
+#### A. Entry Points & Container
+- **Entry Points:**
+  1. `"New Procurement Request"` button in `DashboardViewScreen` (Quick Actions strip for `agent`, `supervisor`, `admin`, `owner`).
+  2. `"Request Replacement Chiller"` action inside [`Customer360Drawer`](file:///c:/Users/skamal/Documents/antigravity/gallant-maxwell/frontend/lib/views/customer_360_drawer.dart) or Fleet Watchlist (auto-populates Outlet, Branch, and Chiller Serial).
+- **Container:**
+  - *Desktop (`>= 768px`):* Centered `Dialog` (`maxWidth: 720px`, `maxHeight: 88vh`, `t.surfaceElevated`, `t.radiusLg`, `1px` `t.borderSubtle`).
+  - *Mobile (`< 768px`):* Full-screen `Scaffold` or `showModalBottomSheet(isScrollControlled: true)` at `95%` viewport height with sticky bottom navigation bar (`Back` | `Continue` / `Submit Request`).
+
+#### B. 1-Click Quick Templates Bar (Top of Step 1)
+Displayed under eyebrow `"START FASTER WITH A TEMPLATE"` (`t.eyebrow`) as a horizontal `Wrap` (desktop) or horizontal `ListView` (mobile):
+1. **`Standard 400L Outlet Chiller`** (`Icons.kitchen_outlined`, `t.accentPrimary`) — Pre-fills `New Placement`, Model `CoolMax 400L`, Qty `1`, Priority `Normal`, Target SLA `7 days`.
+2. **`Urgent Broken Unit Swap`** (`Icons.bolt_rounded`, `t.warning`) — Pre-fills `Replacement (Faulty)`, Priority `Urgent`, Target SLA `48h`, auto-links latest open SLA ticket if launched from Customer 360°.
+3. **`Summer Peak Expansion (2+ Units)`** (`Icons.wb_sunny_outlined`, `t.caution`) — Pre-fills `Capacity Expansion`, Model `CoolMax 800L Dual`, Qty `2`, Justification `High-volume seasonal demand`.
+- **Feedback:** Clicking a template highlights the chip (`t.accentPrimary.withValues(alpha: 0.16)` fill, `1.5px` `t.accentPrimary` border + checkmark), populates fields, and shows a compact `t.success` banner: `"Template applied — review or edit any detail below"` + `"Clear"` text button.
+
+#### C. 3-Step Guided Flow & Smart Defaults
+Top header shows a 3-step progress indicator (`1. Outlet & Need` → `2. Delivery & Readiness` → `3. Review & Submit`) + `"Save Draft"` / `"Close"` button.
+
+1. **Step 1 — Outlet & Asset Need:**
+   - **Smart Defaults:** Auto-fills `Requested By` (current user), `Branch` (user's territory), and `Outlet` (if opened from Customer 360°).
+   - **Fields:** Outlet Picker (searchable dropdown with outlet code + address), Request Type (`New Placement`, `Replacement`, `Expansion`), Chiller Model & Quantity (`1–10` stepper `+` / `-` with `44x44px` buttons), Plain-English Reason (`"Why is this chiller needed?"`).
+2. **Step 2 — Delivery, Site Readiness & Budget:**
+   - **Smart Defaults:** `Requested Delivery Date` defaults to `Today + 5 business days` (or `Today + 2 days` for `Urgent` template); `Estimated Capex` auto-calculates (`Qty × Unit Cost`, read-only `Directionality.ltr` preview).
+   - **Site Readiness Checklist (Prevents failed truck dispatches):**
+     - Interactive `SwitchListTile` / checkbox card: `"Outlet has grounded 220V power & 1m² floor clearance"` OR toggle `"Needs Pre-Install Site Survey"` (if unchecked, warns politely instead of blocking).
+   - **Optional Photo / Note:** Drag-and-drop / tap to attach outlet space photo.
+3. **Step 3 — Review & Submit:**
+   - **Summary Card (`t.canvasBg` well):** Clean 2-column key-value summary of Outlet, Model & Qty, Delivery Date, Estimated Cost, and Readiness status with `"Edit"` links jumping back to Step 1 or Step 2.
+   - **"What Happens Next?" Preview:** Renders a compact preview of the 5-step `WorkflowProgressStepper` (`Step 1: Submitted` → `Step 2: Supervisor Check` ...) so the requester knows the exact approval path and estimated SLA before clicking **`"Submit Request"`** (`FilledButton.icon`, `minHeight: 44px` / `48px` mobile, `t.accentPrimary`).
+
+#### D. Inline Validation & Plain-English Error Messages
+- Validation runs on field blur and on `"Continue"` tap; never displays raw API codes or generic `"Invalid value"` text.
+- **Styling:** `t.danger` `1.5px` input border + inline row below field (`Icons.error_outline_rounded`, `14px` `t.danger` + `12px` plain-English message); auto-scrolls to the first invalid field.
+- **Required Plain-English Messages:**
+  - *Missing Outlet:* `"Please choose the store or outlet that will receive this chiller."`
+  - *Invalid Quantity (`< 1` or `> 10`):* `"Enter between 1 and 10 chillers. For bulk orders over 10, contact Fleet Operations."`
+  - *Missing Reason:* `"Add a short note explaining why this outlet needs a chiller (e.g., high summer sales or broken unit)."`
+  - *Past Delivery Date:* `"Delivery date cannot be in the past. Earliest standard delivery is tomorrow."`
+  - *Unconfirmed Site Readiness:* `"Please confirm the outlet has power & space ready, or select 'Needs Site Survey' so Logistics is prepared."`
+
+#### E. Draft Auto-Save, Offline & Submission States
+- **Draft Auto-Save:** Persists wizard state to `StorageService` on step change; reopening shows a `t.accentPrimary` banner `"Resume your saved draft for <Outlet Name>?"` with `"Resume"` / `"Discard"`.
+- **Submitting:** Primary CTA disables and shows `"Submitting Request..."` with `16px` `CircularProgressIndicator`.
+- **Offline:** Queues requisition in `OfflineSyncService`, closes wizard with `AppFeedback.showInfo(context, "Saved offline — will submit automatically when back online.")`.
+
+---
+
+### 13.4 Role-Friendly Empty States & Onboarding Hints
+
+Eliminates blank screens and confusing filtered views by pairing a dismissible **Contextual Onboarding Hint Banner** with **Role-Tailored Empty States** (`GuidedEmptyState`).
+
+#### A. `ContextualHintBanner` (Why this screen looks like this & what to do next)
+- **Placement:** Top of the active workspace (below greeting/filter bar), shown for first-time visits or until dismissed (persisted per `userId + screenKey` in `StorageService`, with a `"Show Onboarding Tips"` reset toggle in the user menu).
+- **Visual Spec:**
+  - Container: `t.accentPrimary.withValues(alpha: 0.08)` fill, `1px` `t.accentPrimary.withValues(alpha: 0.30)` border, `t.radiusMd`, `padding: EdgeInsets.symmetric(horizontal: t.spaceLg, vertical: t.spaceMd)`.
+  - Leading icon: `Icons.lightbulb_outline_rounded` (`20px`, `t.accentPrimary`).
+  - Body: **Line 1 (Why):** `"Why you're seeing this:"` + plain-English explanation (e.g., `"Your daily route is sorted by priority so urgent chillers appear first."`). **Line 2 (Next):** `"What to do next:"` + bold action (e.g., `"Tap 'Start Shift' above, then select Stop #1 to log your visit."`).
+  - Trailing: Optional 1-click shortcut `TextButton` + `"Got it"` / `Icons.close_rounded` (`44x44px` hit target).
+
+#### B. `GuidedEmptyState` (Role-Tailored Copy & 1-Click Next Actions)
+Centered inside `DashboardCard` or main viewport (`maxWidth: 420px`, `padding: t.spaceXl`), using a `56x56px` circular icon badge (`t.accentPrimary.withValues(alpha: 0.12)` fill), bold title (`t.sectionTitle`), 2-line plain-English explanation (`t.textSecondary`), and a `44px`-tall primary CTA:
+
+| Role / Context | Icon | Plain-English Title | Why & What To Do Next | Primary CTA |
+| :--- | :--- | :--- | :--- | :--- |
+| **`agent` (0 Pending Stops)** | `Icons.verified_outlined` (`t.success`) | `"You're all caught up!"` | `"Every assigned outlet for today has been visited. You can review completed visits or explore nearby outlets on the map."` | **`"Open Map View"`** |
+| **`supervisor` (0 Pending Reviews)** | `Icons.task_alt_rounded` (`t.success`) | `"Review queue is clear"` | `"All submitted field visit audits have been checked. Check Team Productivity 360° to spot coaching opportunities."` | **`"View Workforce 360°"`** |
+| **`technician` (0 Open SLA Tickets)** | `Icons.build_circle_outlined` (`t.accentPrimary`) | `"No open repair tickets"` | `"You have no active SLA repair tickets assigned right now. Check the Chiller Watchlist for upcoming preventive maintenance."` | **`"View Chiller Watchlist"`** |
+| **`admin` / `owner` (0 Procurement Requests)** | `Icons.inventory_2_outlined` (`t.accentPrimary`) | `"No chiller requests yet"` | `"Create your first chiller requisition in under 60 seconds using a pre-filled quick template."` | **`"New Procurement Request"`** |
+| **Any Role (Active Filter = 0 Results)** | `Icons.filter_alt_off_outlined` (`t.caution`) | `"No matches for current filters"` | `"Your active filters (e.g., Branch or Status) hid all items. Clear filters to see everything again."` | **`"Clear All Filters"`** |
+
+---
+
+### 13.5 Accessibility, RTL, Theme Modes & Acceptance Checklist
+
+- **Theme Support (`AppTokens`):** Every widget in §13 (`HelpInfoChip`, `WorkflowProgressStepper`, `ProcurementWizardDialog`, `ContextualHintBanner`, `GuidedEmptyState`) must read colors, radii, and borders exclusively from `AppTokens.of(context)` so `dark`, `light`, and `outdoor` (high-contrast `1.5–2.0px` borders) modes work out of the box.
+- **Arabic RTL (`Locale('ar')`):** Use `EdgeInsetsDirectional` for all padding/margins; wrap metric values, SLA countdowns, and tooltip formulas in `Directionality(textDirection: TextDirection.ltr)` so numbers and math operators never flip.
+- **Touch Targets:** Minimum `44x44px` hit area on all `"?"` help triggers, mobile stepper expand buttons, template chips, and wizard steppers (`48px` height on primary mobile CTAs).
+- **Acceptance Checklist:**
+  - [ ] `HeroKpiCard` and 6-metric `Productivity 360°` tiles display a 1-line plain-English subtitle and a `"?"` formula/meaning trigger (hover `Tooltip` + click popover on desktop; bottom sheet on mobile).
+  - [ ] `WorkflowProgressStepper` renders the 5-step progress bar with Current Owner pill, live SLA Countdown pill, and plain-English Next Action + role-gated CTA for Procurement Requests, SLA Tickets, and Visit Audit Reviews.
+  - [ ] `ProcurementWizardDialog` / Sheet supports 3 guided steps, 3 one-click quick templates, smart defaults (auto-populated from Customer 360° when applicable), inline plain-English validation, and local draft recovery.
+  - [ ] `ContextualHintBanner` (dismissible, persisted per user/screen) and `GuidedEmptyState` (role-tailored copy + 1-click next action + `"Clear All Filters"` on filtered-empty views) are implemented across Dashboard, Map, and Procurement views.
