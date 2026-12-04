@@ -868,7 +868,7 @@ Widget _buildSupervisorWorkspace(AppTokens t, bool isMobile) {
                         lat: _liveLat,
                         lng: _liveLng,
                       );
-                      await _loadDashboard(isRefresh: true);
+                      await _loadDashboard();
                     } catch (e) {
                       if (mounted) {
                         AppToast.show(context, message: e.toString().replaceFirst('Exception: ', ''), type: AppToastType.error);

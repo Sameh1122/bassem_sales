@@ -8,6 +8,8 @@ import '../theme/app_tokens.dart';
 class DashboardCard extends StatelessWidget {
   final Widget child;
   final String? title;
+  final String? subtitle;
+  final Widget? trailing;
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final Color? topAccentColor;
@@ -16,6 +18,8 @@ class DashboardCard extends StatelessWidget {
     super.key,
     required this.child,
     this.title,
+    this.subtitle,
+    this.trailing,
     this.padding,
     this.onTap,
     this.topAccentColor,
@@ -28,12 +32,37 @@ class DashboardCard extends StatelessWidget {
     final bool isMobile = MediaQuery.of(context).size.width < 768;
     final effectivePadding = padding ?? EdgeInsets.all(isMobile ? t.spaceLg : 20);
 
-    final Widget innerChild = title != null && title!.isNotEmpty
+    final bool hasHeader = (title != null && title!.isNotEmpty) ||
+        (subtitle != null && subtitle!.isNotEmpty) ||
+        trailing != null;
+
+    final Widget innerChild = hasHeader
         ? Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title!, style: t.sectionTitle),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (title != null && title!.isNotEmpty)
+                          Text(title!, style: t.sectionTitle),
+                        if (subtitle != null && subtitle!.isNotEmpty) ...[
+                          SizedBox(height: t.spaceXs),
+                          Text(subtitle!, style: t.caption),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    SizedBox(width: t.spaceSm),
+                    trailing!,
+                  ],
+                ],
+              ),
               SizedBox(height: t.spaceMd),
               child,
             ],
